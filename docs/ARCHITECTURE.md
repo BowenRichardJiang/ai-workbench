@@ -57,7 +57,7 @@ AI 工作台是一个安装在 DSH 当前 profile 里的本地 bundle：Host 侧
 ## Client 渲染
 
 - 页面通过 `main` key `ai-workbench` 注册；左侧入口通过 `sidebar.panellist`；对话内看板通过 `conversation.chat.turnTail` 与自定义 Conversation 事件定义重建。三者都属于 DSH 原生槽位，不替换应用根节点、不读写其他插件 DOM。
-- 只从浏览器模块表加载 `react`，不静态导入 Harness Client 包，也没有外部字体、图片或 CDN；图标与头像全部是模块内的内联 SVG。
+- 只从浏览器模块表加载 `react`，不静态导入 Harness Client 包，也没有外部字体、图片或 CDN；界面图标与官方标识是内联 SVG，虚拟形象头像以 192×192 WebP data URI 内联。
 
 ### 04 青靛协同控制台主题
 
@@ -69,13 +69,18 @@ AI 工作台是一个安装在 DSH 当前 profile 里的本地 bundle：Host 侧
 
 ### 官方标识与虚拟形象模式
 
-- 头像实体有四类：`director`（项目总监）、`codex`、`antigravity`、`dsh`（DSH 子代理）。`AgentMark` 根据设置渲染 `OfficialLogo`（内联的官方图标路径）或 `AgentArt`（四套原创 SVG 角色）：`WhaleMaidArt`、`ChibiWhaleArt`、`CodexDragonArt`、`AntigravityFoxArt`。
+- 头像实体有四类：`director`（项目总监）、`codex`、`antigravity`、`dsh`（DSH 子代理）。`AgentMark` 根据设置渲染 `OfficialLogo`（内联的官方图标路径）或 `AVATAR_IMAGES` 中的 WebP 头像（`<img class="aiwb-avatar-img">`，带 data URI 与加载失败回退到官方标识）。
 - 默认 `official`：DeepSeek 官方鲸鱼标识、Codex 官方图标、Antigravity 官方图标；项目总监在标识上带「总」徽标，DSH 子代理不带徽标。官方模式是方形小徽章。
-- `virtual` 模式：项目总监 → 蓝白女仆鲸鱼娘；DSH 子代理 → Q 版鲸鱼娘；Codex → 白龙娘；Antigravity → 星芒 Gemini 娘。组件在成员卡、总监气泡、额度卡和新建弹窗中显示角色名标签；根节点写入 `data-avatar-mode`，CSS 据此切换圆形头像、Hero 标识与虚拟模式提示。
+- `virtual` 模式：项目总监 → 鲸鱼娘（蓝白女仆装）；DSH 子代理 → DeepSeek 娘 Q 版；Codex → 白龙娘；Antigravity → 星芒 Gemini 娘（四角星猫娘）。组件在成员卡、总监气泡、额度卡和新建弹窗中显示角色名标签；根节点写入 `data-avatar-mode`，CSS 据此切换圆形头像、Hero 标识与虚拟模式提示。
 - 模式保存在浏览器 `localStorage['aiwb.avatarMode']`。`avatarModeStore` 在模块内缓存并在 `setAvatarMode()` 时向订阅者广播；`useAvatarMode()` 通过 `useState` + `useEffect` 订阅，因此侧栏页面与对话内看板会同步刷新。写入失败时仍更新内存值，并让外观弹窗显示“只在当前窗口内生效”。该偏好不进入工作流状态、不参与回传。
-- 「外观设置」位于 Hero 操作区，打开 `AppearanceDialog`：`role="dialog"` + `aria-modal`、`role="switch"` + `aria-checked`、`aria-labelledby/describedby`、`aria-live` 状态行、四角色实时预览、焦点陷阱、Esc/背景关闭与焦点回流复用 `useModalBehavior`。弹窗同时说明官方标识的商标归属与二创形象的原创性质。
-- 许可、图形来源与社区灵感致谢集中在仓库根目录 `THIRD_PARTY_NOTICES.md`；本插件不打包任何第三方同人图片或远程资源。
+- 「外观设置」位于 Hero 操作区，打开 `AppearanceDialog`：`role="dialog"` + `aria-modal`、`role="switch"` + `aria-checked`、`aria-labelledby/describedby`、`aria-live` 状态行、四角色实时预览、焦点陷阱、Esc/背景关闭与焦点回流复用 `useModalBehavior`。弹窗同时说明官方标识的商标归属、社区二创头像的非官方性质与非商业许可。
+- 许可、图形来源与作者署名集中在 `THIRD_PARTY_NOTICES.md` 与 `assets/avatars/README.md`；虚拟形象是社区画师二创头像（CC BY-NC-SA 4.0 / 非商业授权），不适用 MIT，不加载远程资源。`npm run check` 会校验四个 WebP 文件与来源说明存在。
+
+### 额度折叠视图与内联看板
+
+- `buildQuotaSummary` 把各组窗口归一化为「5 小时 / 每周」标签并排序，同时计算最低值、最近重置与完整 `aria-label`。折叠态 `QuotaSummaryChip` 直接显示每个窗口的剩余百分比；Antigravity 的多个额度组（Gemini Models、Claude and GPT models）各自成对展示；「查看明细」仍保留完整进度条、重置日期与错误信息。
+- 对话内联看板通过 `conversation.chat.turnTail` 的 `ChatTurnTail` 与自定义 Conversation 节点 `aiWorkbenchTurnDefinition` 重建。`ai_workbench_create` 当前返回 `已开始「标题」（wf-…）`（而不是 `工作流编号：wf-…`），因此 `workflowIdsFromContent` 从成功创建结果中提取任意 `wf-…` 标识，`looksLikeCreateReport` 也识别 `已开始「` 前缀；这样完整历史、从结果开始的加载窗口与 PTC 嵌套调用都能生成看板。
 
 ## 测试
 
-`test/` 使用 Node 内置测试运行器，不依赖外部服务；当前 46 项测试覆盖状态机、原子持久化、迁移与恢复、并发排队、取消竞速、CLI 结果判定、进程超时收尾、API 边界、界面事件重建，以及 v1.1 的 04 调色板唯一性与深色跟随、关键文本/主按钮 WCAG AA 对比度、头像模式默认值/localStorage 持久化、总监官方与虚拟头像、设置弹窗开关与四角色预览、存储不可用回退、分段进度、虚拟模式 Hero 与外观入口。真实 Codex / Antigravity 的端到端结果、界面预览与验收边界见仓库 README 的验收记录。
+`test/` 使用 Node 内置测试运行器，不依赖外部服务；当前 49 项测试覆盖状态机、原子持久化、迁移与恢复、并发排队、取消竞速、CLI 结果判定、进程超时收尾、API 边界、界面事件重建（含当前真实创建报告格式）、04 调色板唯一性与深色跟随、关键文本/主按钮 WCAG AA 对比度、头像模式默认值/localStorage 持久化、总监官方与虚拟头像、四个社区头像映射、设置弹窗开关与四角色预览、存储不可用回退、分段进度、虚拟模式 Hero 与外观入口，以及折叠额度条同时展示 5 小时/每周窗口。真实 Codex / Antigravity 的端到端结果、界面预览与验收边界见仓库 README 的验收记录。

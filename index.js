@@ -348,7 +348,7 @@ function registerTools(ctx, engine) {
           workflow.mode === 'independent'
             ? '成员同时开始，各自只收到原始任务，互不可见。'
             : '按顺序接力，后位收到前位的交接摘要。',
-          '群聊看板自动更新；请结束本轮，不要轮询，完成后会自动回传。',
+          '群聊看板会在本轮结束后出现在对话里并自动更新；请结束本轮，不要轮询，完成后会自动回传。',
         ].join('\n'),
         workflowId: workflow.id,
         status: workflow.status,

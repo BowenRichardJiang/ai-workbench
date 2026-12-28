@@ -16,7 +16,7 @@ const exists = (relative) => fs.existsSync(path.join(root, relative));
 const pkg = JSON.parse(read('package.json'));
 
 assert.equal(pkg.name, '@local/dsh-ai-workbench');
-assert.equal(pkg.version, '1.1.0');
+assert.equal(pkg.version, '1.2.0');
 assert.equal(pkg.private, true);
 assert.equal(pkg.license, 'MIT');
 assert.equal(pkg.type, 'module');
@@ -69,6 +69,11 @@ const required = [
   'README.md',
   'CHANGELOG.md',
   'THIRD_PARTY_NOTICES.md',
+  'assets/avatars/README.md',
+  'assets/avatars/deepseek_anime_avatar.webp',
+  'assets/avatars/deepseek_chibi_avatar.webp',
+  'assets/avatars/chatgpt_anime_avatar.webp',
+  'assets/avatars/gemini_anime_avatar.webp',
   'LICENSE',
   'CONTRIBUTING.md',
   'SECURITY.md',
@@ -117,6 +122,10 @@ assert.ok(client.includes('function useAvatarMode('), 'client is missing the ava
 assert.ok(client.includes('function AppearanceDialog('), 'client is missing the appearance dialog');
 assert.ok(client.includes('虚拟形象模式'), 'client is missing the virtual persona setting');
 assert.ok(client.includes('function workflowProgressSegments('), 'client is missing segmented workflow progress');
+assert.ok(client.includes('const AVATAR_IMAGES = {'), 'client is missing the community avatar image map');
+assert.ok(client.includes('aiwb-avatar-img'), 'client is missing img-based virtual persona rendering');
+assert.ok(!client.includes('WhaleMaidArt'), 'retired hand-drawn avatar art must not return');
+assert.ok(client.includes('workflowIdsFromContent'), 'client is missing inline board workflow reconstruction');
 
 const cssMatch = client.match(/const CSS = `([\s\S]*?)`;/);
 assert.ok(cssMatch, 'client CSS block was not found');
@@ -244,10 +253,11 @@ for (const relative of ['index.js', 'client.js', 'lib/engine.js', 'lib/providers
 }
 
 const changelog = read('CHANGELOG.md');
+assert.match(changelog, /## 1\.2\.0/);
 assert.match(changelog, /## 1\.1\.0/);
 assert.match(changelog, /## 1\.0\.0/);
 const readme = read('README.md');
-assert.match(readme, /AI 工作台 v1\.1/);
+assert.match(readme, /AI 工作台 v1\.2/);
 assert.match(readme, /\/multi-ai/);
 assert.match(readme, /青靛协同控制台/);
 assert.match(readme, /虚拟形象模式/);

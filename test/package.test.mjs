@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('v1.1.0 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
+test('v1.2.0 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.1.0');
+  assert.equal(pkg.version, '1.2.0');
   assert.equal(pkg.engines.dsh, '^0.4.0-rc.1');
   assert.equal(pkg.license, 'MIT');
   assert.equal(fs.existsSync(path.join(root, 'LICENSE')), true);
@@ -31,7 +31,7 @@ test('v1.1.0 package exposes only the renamed multi-ai skill with progressive di
     assert.ok(!text.includes('multi-ai-review'), `${relative} has no stale invocation name`);
   }
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  assert.match(readme, /# AI 工作台 v1\.1 · multi-ai/);
+  assert.match(readme, /# AI 工作台 v1\.2 · multi-ai/);
   assert.match(readme, /\/multi-ai 让 Codex 和 Antigravity 独立评审/);
   assert.match(readme, /HANDOFF/);
   assert.match(readme, /验收记录/);

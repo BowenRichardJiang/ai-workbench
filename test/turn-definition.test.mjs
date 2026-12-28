@@ -110,3 +110,47 @@ test('client turn definition rebuilds group boards from full, result-only, and P
   ];
   assert.deepEqual(simulate(definition, ptc), ['wf-bbb222']);
 });
+
+test('client turn definition reads workflow ids from the current create report wording', () => {
+  const definition = loadDefinition();
+  const first = {
+    type: 'tool/result',
+    data: {
+      turn: 4,
+      step: 2,
+      message: {
+        role: 'tool',
+        isError: false,
+        source: { callId: 'call-real-1' },
+        content: [{ type: 'text', text: '已开始「发布前体验评审」（wf-real1234）。\n独立并行 · 2 位：Codex、Antigravity · 权限：继承主对话 · 完全访问 · 不询问\n群聊看板会在本轮结束后出现在对话里并自动更新；请结束本轮，不要轮询，完成后会自动回传。' }],
+      },
+    },
+  };
+  const second = {
+    ...first,
+    data: {
+      ...first.data,
+      step: 3,
+      message: { ...first.data.message, source: { callId: 'call-real-2' }, content: [{ type: 'text', text: '已开始「DSH 子代理验收」（wf-real5678）。' }] },
+    },
+  };
+  const full = [
+    { type: 'turn/start', data: { turn: 4 } },
+    { type: 'tool/call', data: { turn: 4, callId: 'call-real-1', name: 'ai_workbench_create', arguments: '{}' } },
+    first,
+    { type: 'tool/call', data: { turn: 4, callId: 'call-real-2', name: 'ai_workbench_create', arguments: '{}' } },
+    second,
+  ];
+  assert.deepEqual(simulate(definition, full), ['wf-real1234', 'wf-real5678']);
+  // Loaded history windows may begin at a result without the preceding call or turn/start.
+  assert.deepEqual(simulate(definition, [first]), ['wf-real1234']);
+  assert.deepEqual(simulate(definition, [first, second]), ['wf-real1234', 'wf-real5678']);
+
+  const ptc = [
+    { type: 'turn/start', data: { turn: 10 } },
+    { type: 'tool/call', data: { turn: 10, callId: 'root-real', name: 'run_code', arguments: '{}' } },
+    { type: 'tool/ptc-dispatch-start', data: { rootCallId: 'root-real', subCallId: 'sub-real', name: 'ai_workbench_create', arguments: {} } },
+    { type: 'tool/ptc-dispatch', data: { rootCallId: 'root-real', subCallId: 'sub-real', name: 'ai_workbench_create', isError: false, content: [{ type: 'text', text: '已开始「PTC 评审」（wf-ptc9012）。' }] } },
+  ];
+  assert.deepEqual(simulate(definition, ptc), ['wf-ptc9012']);
+});

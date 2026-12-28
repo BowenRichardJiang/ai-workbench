@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 — 2026-12-28
+
+### Added
+
+- **头像库虚拟形象**：虚拟形象模式改用指定 AI 头像库的四张社区二创头像——项目总监 = DeepSeek 娘（鲸鱼娘，蓝白女仆装）、DSH 子代理 = DeepSeek 娘 Q 版、Codex = ChatGPT 娘（白龙娘）、Antigravity = Gemini 娘（四角星猫娘）。图片压缩为 192×192 WebP 并以 data URI 内联，离线可用；同时保留 `assets/avatars/` 原图副本与逐项署名。
+- **额度条折叠态展示双窗口**：无需展开明细，Codex 直接显示「5 小时 / 每周」百分比；Antigravity 按 `Gemini Models`、`Claude and GPT models` 两组各显示 5 小时与每周百分比。组名、窗口标签、剩余值与最近重置时间同时写入 `aria-label`，低额度用警示色，展开明细仍保留完整进度条与重置日期。
+- 新增社区头像来源/许可文档 `assets/avatars/README.md`；`THIRD_PARTY_NOTICES.md` 改为按作者、原出处、许可逐项列明。
+- 回归测试扩展到 49 项：新增当前创建报告格式（`已开始「…」（wf-…）`）的内联看板重建、四头像唯一映射、折叠额度条六窗口展示等用例。
+
+### Fixed
+
+- **对话内联看板不显示**：`ai_workbench_create` 实际返回 `已开始「标题」（wf-…）`，而旧解析器只识别 `工作流编号：wf-…`，导致 `ChatTurnTail` 的 Turn 数据为空。现在从成功创建结果中提取任意 `wf-…` 标识，结果窗口回溯也识别 `已开始「` 前缀；已用真实会话日志验证 turn 2（`wf-72ff585f`、`wf-a7e5adb5`）与 turn 5（`wf-f0dbeff1`）可重建看板。
+- 移除 v1.1 的原创 SVG 虚拟角色（用户反馈不像对应角色）；`AgentMark` 改为图库头像 `<img>`，加载失败时回退官方标识。`avatar` 的「总」徽标、圆形裁剪与 390px 布局保持修复后的行为。
+
+### Changed
+
+- 版本升至 `1.2.0`；README、架构文档、locale 文案、界面预览与 `npm run check` 同步更新。发布校验新增四个 WebP 文件、头像来源说明与 `AVATAR_IMAGES`/`aiwb-avatar-img` 断言。
+- **许可提示**：四张虚拟形象是社区画师同人二创，分别适用 CC BY-NC-SA 4.0 或作者开放分享/非商业再创作条件，**不适用 MIT**；代码与界面样式仍为 MIT。商业使用前请移除或替换头像，或联系原作者。
+
 ## 1.1.0 — 2026-12-28
 
 ### Added

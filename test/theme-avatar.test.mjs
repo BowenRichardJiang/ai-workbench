@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = fs.readFileSync(path.join(root, 'client.js'), 'utf8');
-const exportNames = ['AgentMark', 'AppearanceDialog', 'GroupWorkflowDetail', 'PageHero', 'setAvatarMode', 'getAvatarMode'];
+const exportNames = ['AgentMark', 'AppearanceDialog', 'GroupWorkflowDetail', 'PageHero', 'QuotaSection', 'setAvatarMode', 'getAvatarMode'];
 const marker = "    return {\n      inject: ['slots', 'layout', 'uiConversation'],";
 assert.ok(source.includes(marker), 'client instrumentation marker not found');
 const instrumented = source.replace(marker, `    globalThis.__AIWB_EXPORT__ = { ${exportNames.join(', ')} };\n${marker}`);
@@ -249,14 +249,15 @@ test('avatar mode defaults to official and persists the virtual choice', () => {
   assert.match(official, /aiwb-agent-mark-official/);
   assert.match(official, /aiwb-logo-codex/);
   assert.match(official, /Codex · 官方标识/);
-  assert.ok(!official.includes('class="aiwb-art"'));
+  assert.ok(!official.includes('aiwb-avatar-img'));
 
   assert.equal(C.setAvatarMode('virtual'), 'virtual');
   assert.equal(storage.get('aiwb.avatarMode'), 'virtual');
   assert.equal(C.getAvatarMode(), 'virtual');
   const virtual = render('AgentMark', { agent: 'codex' });
   assert.match(virtual, /aiwb-agent-mark-virtual/);
-  assert.match(virtual, /aiwb-art/);
+  assert.match(virtual, /aiwb-avatar-img/);
+  assert.match(virtual, /data:image\/webp;base64,/);
   assert.match(virtual, /白龙娘/);
   assert.ok(!virtual.includes('aiwb-logo-codex'));
 
@@ -267,7 +268,7 @@ test('avatar mode defaults to official and persists the virtual choice', () => {
   assert.equal(fresh.storage.get('aiwb.avatarMode'), 'official');
 });
 
-test('director uses the DeepSeek official whale mark or the original whale maid portrait', () => {
+test('director uses the DeepSeek official whale mark or the library whale maid avatar', () => {
   const { C } = createHarness();
   const render = createRenderer(C);
   const props = { agent: 'dsh', entity: 'director', director: true };
@@ -277,7 +278,8 @@ test('director uses the DeepSeek official whale mark or the original whale maid 
   assert.match(official, /项目总监 · 官方标识/);
   C.setAvatarMode('virtual');
   const virtual = render('AgentMark', props);
-  assert.match(virtual, /aiwb-art/);
+  assert.match(virtual, /aiwb-avatar-img/);
+  assert.match(virtual, /data:image\/webp;base64,/);
   assert.match(virtual, /aiwb-art-wrap/);
   assert.match(virtual, /aiwb-avatar-badge">总</);
   assert.match(virtual, /项目总监 · 鲸鱼女仆/);
@@ -285,6 +287,30 @@ test('director uses the DeepSeek official whale mark or the original whale maid 
   const subagent = render('AgentMark', { agent: 'dsh' });
   assert.match(subagent, /Q 版鲸鱼娘/);
   assert.ok(!subagent.includes('aiwb-avatar-badge'));
+});
+
+test('virtual persona mode maps all four entities to distinct library avatar images', () => {
+  const { C } = createHarness();
+  C.setAvatarMode('virtual');
+  const render = createRenderer(C);
+  const cases = [
+    ['director', { agent: 'dsh', entity: 'director', director: true }, '鲸鱼女仆'],
+    ['codex', { agent: 'codex' }, '白龙娘'],
+    ['antigravity', { agent: 'antigravity' }, '星芒 Gemini 娘'],
+    ['dsh', { agent: 'dsh' }, 'Q 版鲸鱼娘'],
+  ];
+  const sources = new Set();
+  for (const [entity, props, persona] of cases) {
+    const html = render('AgentMark', props);
+    const match = html.match(/src="(data:image\/webp;base64,[^"]+)"/);
+    assert.ok(match, `${entity} uses an embedded WebP avatar`);
+    sources.add(match[1]);
+    assert.match(html, /class="aiwb-avatar-img"/);
+    assert.match(html, new RegExp(persona));
+    assert.ok(!html.includes('aiwb-logo-'), `${entity} hides the official glyph in virtual mode`);
+  }
+  assert.equal(sources.size, 4, 'each entity has its own library avatar');
+  assert.match(render('AgentMark', { agent: 'dsh', entity: 'director', director: true }), /aiwb-avatar-badge">总</);
 });
 
 test('appearance dialog exposes an accessible switch and previews every persona', () => {
@@ -308,8 +334,8 @@ test('appearance dialog exposes an accessible switch and previews every persona'
   for (const name of ['鲸鱼女仆', '白龙娘', '星芒 Gemini 娘', 'Q 版鲸鱼娘']) {
     assert.ok(virtual.includes(name), `virtual preview lists ${name}`);
   }
-  assert.match(virtual, /原创重绘 · 非平台官方素材/);
-  assert.match(virtual, /受社区二创启发的原创矢量重绘/);
+  assert.match(virtual, /社区二创 · 非平台官方素材/);
+  assert.match(virtual, /社区画师的二创作品/);
   assert.match(virtual, /aria-live="polite"/);
 });
 
@@ -367,4 +393,60 @@ test('virtual mode turns the hero mark into the whale maid and exposes appearanc
   assert.match(virtual, /aiwb-art/);
   assert.match(virtual, /虚拟形象/);
   assert.match(virtual, /外观设置/);
+});
+
+test('collapsed quota strip shows both 5-hour and weekly windows for every provider', () => {
+  const { C } = createHarness();
+  const render = createRenderer(C);
+  const quotaNow = Date.now();
+  const quotaState = {
+    providers: {
+      codex: { available: true, version: '0.180.0-alpha.5.1' },
+      antigravity: { available: true, version: '1.6.4' },
+    },
+    quotas: {
+      codex: {
+        ok: true,
+        groups: [{
+          id: 'codex', name: 'Codex',
+          windows: [
+            { id: 'codex:primary', label: '5 小时额度', windowMinutes: 300, remainingPercent: 72, resetAt: quotaNow + 2 * 3600000 },
+            { id: 'codex:secondary', label: '每周额度', windowMinutes: 10080, remainingPercent: 58, resetAt: quotaNow + 3 * 86400000 },
+          ],
+        }],
+      },
+      antigravity: {
+        ok: true,
+        groups: [
+          {
+            id: 'Gemini Models', name: 'Gemini Models',
+            windows: [
+              { id: 'gemini-weekly', label: '每周额度', windowMinutes: 10080, remainingPercent: 81.1, resetAt: quotaNow + 2 * 86400000 },
+              { id: 'gemini-5h', label: '5 小时额度', windowMinutes: 300, remainingPercent: 89, resetAt: quotaNow + 2 * 3600000 },
+            ],
+          },
+          {
+            id: 'Claude and GPT models', name: 'Claude and GPT models',
+            windows: [
+              { id: '3p-weekly', label: '每周额度', windowMinutes: 10080, remainingPercent: 71.7, resetAt: quotaNow + 3 * 86400000 },
+              { id: '3p-5h', label: '5 小时额度', windowMinutes: 300, remainingPercent: 100, resetAt: null },
+            ],
+          },
+        ],
+      },
+    },
+    quotaRefreshing: false,
+  };
+  const html = render('QuotaSection', { state: quotaState, now: quotaNow, refreshing: false, error: null, onRefresh: noop });
+  assert.ok(!html.includes('class="aiwb-quota-detail"'), 'the detailed quota panel stays collapsed');
+  assert.match(html, /5 小时/);
+  assert.match(html, /每周/);
+  for (const value of ['72%', '58%', '89%', '81.1%', '100%', '71.7%']) {
+    assert.ok(html.includes(`>${value}<`), `collapsed strip shows ${value}`);
+  }
+  assert.match(html, /Gemini Models/);
+  assert.match(html, /Claude and GPT models/);
+  assert.equal((html.match(/class="aiwb-quota-mini"/g) || []).length, 6);
+  assert.match(html, /5 小时额度 剩余 72%/);
+  assert.match(html, /Codex：5 小时额度 剩余 72%/);
 });
