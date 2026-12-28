@@ -57,8 +57,25 @@ AI 工作台是一个安装在 DSH 当前 profile 里的本地 bundle：Host 侧
 ## Client 渲染
 
 - 页面通过 `main` key `ai-workbench` 注册；左侧入口通过 `sidebar.panellist`；对话内看板通过 `conversation.chat.turnTail` 与自定义 Conversation 事件定义重建。三者都属于 DSH 原生槽位，不替换应用根节点、不读写其他插件 DOM。
-- 只从浏览器模块表加载 `react`；样式全部使用 `--dsw-alias-*` 与 `--dsw-specific-sidebar-fill` 主题 token，明暗主题由 DSH 提供。
+- 只从浏览器模块表加载 `react`，不静态导入 Harness Client 包，也没有外部字体、图片或 CDN；图标与头像全部是模块内的内联 SVG。
+
+### 04 青靛协同控制台主题
+
+- v1.1 不再直接使用 DSH 的 `--dsw-alias-*` 作为界面色，而是在 `client.js` 的 `aiwb-palette` 区块内定义 24 个 `--aiwb-*` token：`bg / surface / elevated / border / border-strong / border-stronger / text / text-2 / text-3 / accent / accent-2 / info / success / warning / warning-fill / danger / codex / antigravity / dsh / on-accent / mask / official-deepseek / official-codex / official-antigravity`。浅色值定义在 `:root`，深色值定义在 `body[data-ds-dark-theme]`。
+- DSH 的 `ThemePresenter` 根据 `ThemeSnapshot.active.colorScheme` 在 `body` 上切换 `data-ds-dark-theme`，并在根元素写入 `color-scheme`；插件只消费这一宿主状态，不维护第二套主题开关。自定义主题若仍基于 light/dark 调色板，也会自然跟随。
+- 设计拒绝把身份色当状态色：Codex 青蓝、Antigravity 陶橙、DSH 靛紫只出现在头像、成员卡左侧细条、额度条指示与执行者选中态；成功/警告/危险/信息仍有独立语义。成员进度条按成员分段着色，失败不会覆盖已完成成员。
+- 除 `:root` / `body[data-ds-dark-theme]` 的调色板声明外，CSS 中不出现原始 hex、rgb/hsl 或其它颜色函数、命名色；全部通过 `var(--aiwb-*)` 与 `color-mix()` 组合。`npm run check` 会逐项比对 24 个浅/深 token、要求调色板区块只含这些声明，并拒绝调色板之外的原始颜色（含大小写变体、命名色、oklch 等）与 `url()`/`@import`。
+- 卡片与工作区移除大弥散阴影，层级主要依靠明度差与 1px 边框；仅弹窗/导出菜单保留轻量投影（暗色下移除），焦点环与状态光点作为例外保留。`prefers-reduced-motion` 下关闭分段呼吸、开关过渡与既有动画。
+
+### 官方标识与虚拟形象模式
+
+- 头像实体有四类：`director`（项目总监）、`codex`、`antigravity`、`dsh`（DSH 子代理）。`AgentMark` 根据设置渲染 `OfficialLogo`（内联的官方图标路径）或 `AgentArt`（四套原创 SVG 角色）：`WhaleMaidArt`、`ChibiWhaleArt`、`CodexDragonArt`、`AntigravityFoxArt`。
+- 默认 `official`：DeepSeek 官方鲸鱼标识、Codex 官方图标、Antigravity 官方图标；项目总监在标识上带「总」徽标，DSH 子代理不带徽标。官方模式是方形小徽章。
+- `virtual` 模式：项目总监 → 蓝白女仆鲸鱼娘；DSH 子代理 → Q 版鲸鱼娘；Codex → 白龙娘；Antigravity → 星芒 Gemini 娘。组件在成员卡、总监气泡、额度卡和新建弹窗中显示角色名标签；根节点写入 `data-avatar-mode`，CSS 据此切换圆形头像、Hero 标识与虚拟模式提示。
+- 模式保存在浏览器 `localStorage['aiwb.avatarMode']`。`avatarModeStore` 在模块内缓存并在 `setAvatarMode()` 时向订阅者广播；`useAvatarMode()` 通过 `useState` + `useEffect` 订阅，因此侧栏页面与对话内看板会同步刷新。写入失败时仍更新内存值，并让外观弹窗显示“只在当前窗口内生效”。该偏好不进入工作流状态、不参与回传。
+- 「外观设置」位于 Hero 操作区，打开 `AppearanceDialog`：`role="dialog"` + `aria-modal`、`role="switch"` + `aria-checked`、`aria-labelledby/describedby`、`aria-live` 状态行、四角色实时预览、焦点陷阱、Esc/背景关闭与焦点回流复用 `useModalBehavior`。弹窗同时说明官方标识的商标归属与二创形象的原创性质。
+- 许可、图形来源与社区灵感致谢集中在仓库根目录 `THIRD_PARTY_NOTICES.md`；本插件不打包任何第三方同人图片或远程资源。
 
 ## 测试
 
-`test/` 使用 Node 内置测试运行器，不依赖外部服务；单元/集成测试覆盖状态机、原子持久化、迁移与恢复、并发排队、取消竞速、CLI 结果判定、进程超时收尾、API 边界与界面事件重建。真实 Codex / Antigravity 的端到端结果、界面预览与验收边界见仓库 README 的验收记录。
+`test/` 使用 Node 内置测试运行器，不依赖外部服务；当前 46 项测试覆盖状态机、原子持久化、迁移与恢复、并发排队、取消竞速、CLI 结果判定、进程超时收尾、API 边界、界面事件重建，以及 v1.1 的 04 调色板唯一性与深色跟随、关键文本/主按钮 WCAG AA 对比度、头像模式默认值/localStorage 持久化、总监官方与虚拟头像、设置弹窗开关与四角色预览、存储不可用回退、分段进度、虚拟模式 Hero 与外观入口。真实 Codex / Antigravity 的端到端结果、界面预览与验收边界见仓库 README 的验收记录。

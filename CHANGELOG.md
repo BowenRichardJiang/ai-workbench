@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.1.0 — 2026-12-28
+
+### Added
+
+- **04「青靛协同控制台」主题**：新增 24 个 `--aiwb-*` 浅/深色调色板 token，并逐项校验；深色跟随 DSH `body[data-ds-dark-theme]`。
+- **官方头像**：项目总监与 DSH 子代理使用 DeepSeek 官方鲸鱼标识（总监带「总」徽标），Codex 与 Antigravity 使用各自官方图标；与初始缩写币完全替换。
+- **虚拟形象模式**：Hero「外观设置」弹窗内新增可持久化开关；开启后显示原创矢量重绘的蓝白女仆鲸鱼娘（总监）、Q 版鲸鱼娘（DSH 子代理）、白龙娘（Codex）、星芒 Gemini 娘（Antigravity）；官方模式下恢复平台标识。
+- **角色风格与标签**：虚拟模式使用圆形头像、Hero 鲸鱼女仆标识、总监/成员/额度卡/新建弹窗中的角色名标签，以及「虚拟形象」提示；并同步到对话内群聊看板。
+- **可访问设置弹窗**：`role="dialog"` / `aria-modal` / `role="switch"` / `aria-checked` / `aria-live`、四角色实时预览、Esc/背景关闭、焦点陷阱与焦点回流；存储不可用时给出降级提示。
+- **分段进度**：每位成员一段，完成/失败/进行中/未开始分别着色；修复一位失败时整条进度条变红的问题。
+- **身份色解耦**：Codex 青蓝、Antigravity 陶橙、DSH 靛紫仅用于身份线索，不再复用成功/业务状态色。
+- **开源与署名**：新增 `THIRD_PARTY_NOTICES.md`，说明官方标识来源许可、商标归属与社区二创灵感；四套虚拟角色均为原创内联 SVG，不打包第三方同人素材。
+
+### Changed
+
+- Hero 以 2px 强调线替代径向光晕和大渐变；主按钮统一深青；圆角、阴影、字号与间距按 04 收敛；额度条/列表/总监气泡/成员卡/弹窗统一新视觉。
+- 深色模式移除卡片与弹窗的大阴影，改用边框与背景层级；窄屏 390px 与 `prefers-reduced-motion` 同步适配。
+- 工作流列表按钮的无障碍名称补上成员名；头像仍为装饰性隐藏，信息不依赖图像传达。
+- 版本升至 `1.1.0`；新增 `test/theme-avatar.test.mjs` 8 项测试（含关键文本/主按钮 WCAG AA 对比度），测试总数 46；`npm run check` 新增调色板逐项校验、头像设置关键实现与文档/预览文件检查。
+- README、架构文档、locale 文案、界面预览图与 GitHub 仓库信息更新；公开仓库为 <https://github.com/BowenRichardJiang/ai-workbench>。
+
+### Fixed
+
+- 修复 ≤760px 时虚拟形象 Hero 外框被媒体查询覆盖成 9px 圆角方框的问题；390px 下恢复完整圆形外框。
+- 修复「总」徽标被头像 `overflow:hidden` 与圆角裁切的问题：艺术主体由内层 `.aiwb-art-wrap` 裁剪，徽标独立叠加在头像边缘；官方/虚拟模式、总监气泡、Hero 与外观预览均可见。
+- 发布校验加固：调色板区块只允许两条各 24 个声明；调色板外拒绝大小写 hex/rgb/hsl、命名色、hwb/lab/lch/oklab/oklch/color/device-cmyk/light-dark 等颜色函数以及 `url()`/`@import`。用临时副本注入 `color:red`、`RGB(...)`、`oklch(...)`、调色板内额外 raw color 验证均被拒绝。
+
+### Notes
+
+- 虚拟形象模式是纯 UI 偏好，只写入当前浏览器 `localStorage['aiwb.avatarMode']`；不进入工作流状态、不回传、不影响执行与权限。
+- v1.1 未重跑真实模型调用；既有 v1.0.1 真实 Codex + Antigravity 与 DSH 子代理验收记录保留在 README。真实宿主窗口截图仍受桌面控制授权限制，使用真实组件静态预览补证。
+
 ## 1.0.1 — 2026-12-28
 
 ### Added
