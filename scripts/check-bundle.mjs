@@ -16,7 +16,7 @@ const exists = (relative) => fs.existsSync(path.join(root, relative));
 const pkg = JSON.parse(read('package.json'));
 
 assert.equal(pkg.name, '@local/dsh-ai-workbench');
-assert.equal(pkg.version, '1.0.0');
+assert.equal(pkg.version, '1.0.1');
 assert.equal(pkg.private, true);
 assert.equal(pkg.license, 'MIT');
 assert.equal(pkg.type, 'module');

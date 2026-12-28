@@ -1052,7 +1052,8 @@ window.__ModuleLoader__.load({
         lines.push(`- **状态**：${STATUS[step.status] ?? step.status ?? '未知'}`);
         lines.push(`- **角色**：${stepRoleLabel(workflow, step)}`);
         lines.push(`- **用时**：${elapsed ?? '—'}`);
-        lines.push(`- **模型**：${step.model ? `\`${String(step.model).replace(/`/g, '\\`')}\`` : '未上报'}`);
+        const shownModel = step.model || step.requestedModel;
+        lines.push(`- **模型**：${shownModel ? `\`${String(shownModel).replace(/`/g, '\\`')}\`${step.model ? '' : '（请求值，实际模型未上报）'}` : '未上报'}${step.requestedEffort ? ` · 推理强度 \`${String(step.requestedEffort).replace(/`/g, '\\`')}\`` : ''}`);
         lines.push(`- **Token 用量**：${markdownUsageLine(step.usage)}`);
         if (Number(step.promptChars) > 0) lines.push(`- **Prompt 字符数**：${formatCount(step.promptChars)}`);
         lines.push('', '### 任务指令', '', markdownFence(step.instruction ?? ''), '');
@@ -2216,9 +2217,12 @@ window.__ModuleLoader__.load({
               h('span', { className: 'aiwb-member-role' }, stepRoleLabel(workflow, step)),
               h(StatusPill, { status: step.status }),
             ),
-            (elapsed || step.model || usageText) ? h('div', { className: 'aiwb-member-metrics' },
+            (elapsed || step.model || step.requestedModel || usageText) ? h('div', { className: 'aiwb-member-metrics' },
               elapsed ? h(Badge, { icon: h(IconClock, { size: 12 }), title: '执行用时' }, `用时 ${elapsed}`) : null,
-              step.model ? h(Badge, { icon: h(IconCpu, { size: 12 }), title: `模型：${step.model}` }, step.model) : null,
+              (step.model || step.requestedModel) ? h(Badge, {
+                icon: h(IconCpu, { size: 12 }),
+                title: `${step.model ? '实际模型' : '请求模型'}：${step.model || step.requestedModel}${step.requestedEffort ? ` · 推理强度 ${step.requestedEffort}` : ''}`,
+              }, `${step.model || step.requestedModel}${step.requestedEffort ? ` · ${step.requestedEffort}` : ''}`) : null,
               usageText ? h(Badge, { icon: h(IconSparkles, { size: 12 }), title: usageTitle(step.usage) }, usageText) : null,
             ) : null,
           ),

@@ -32,3 +32,15 @@ test('Antigravity bypass is emitted only for inherited full access', () => {
   assert.ok(antigravityTaskArgs(readonly).includes('--sandbox'));
   assert.ok(!antigravityTaskArgs(undefined).includes('--dangerously-skip-permissions'));
 });
+
+test('per-step lightweight model and effort flags are forwarded to both CLIs', () => {
+  const codexArgs = codexTaskArgs({ cwd: 'C:/project', permission: full, model: 'gpt-6-luna', effort: 'low' });
+  assert.equal(codexArgs[codexArgs.indexOf('--model') + 1], 'gpt-6-luna');
+  assert.equal(codexArgs[codexArgs.indexOf('--effort') + 1], 'low');
+  assert.equal(codexArgs[codexArgs.length - 1], '-');
+
+  const agyArgs = antigravityTaskArgs(full, { model: 'gemini-helium-low', effort: 'low' });
+  assert.equal(agyArgs[agyArgs.indexOf('--model') + 1], 'gemini-helium-low');
+  assert.equal(agyArgs[agyArgs.indexOf('--effort') + 1], 'low');
+  assert.ok(agyArgs.includes('--dangerously-skip-permissions'));
+});

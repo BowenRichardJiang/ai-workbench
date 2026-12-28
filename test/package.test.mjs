@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('v1.0 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
+test('v1.0.1 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, '1.0.1');
   assert.equal(pkg.engines.dsh, '^0.4.0-rc.1');
   assert.equal(pkg.license, 'MIT');
   assert.equal(fs.existsSync(path.join(root, 'LICENSE')), true);

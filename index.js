@@ -184,7 +184,7 @@ export function workflowReadResult(workflow, options = {}) {
     const lines = [
       ...header,
       '',
-      `— 第 ${stepNumber}/${workflow.steps.length} 位成员 · ${AGENT_LABEL[step.agent] ?? step.agent} · ${step.status}${step.promptChars ? ` · 提示 ${step.promptChars} 字符` : ''}`,
+      `— 第 ${stepNumber}/${workflow.steps.length} 位成员 · ${AGENT_LABEL[step.agent] ?? step.agent} · ${step.status}${step.promptChars ? ` · 提示 ${step.promptChars} 字符` : ''}${step.requestedModel ? ` · 请求模型 ${step.requestedModel}` : ''}${step.requestedEffort ? ` · 强度 ${step.requestedEffort}` : ''}`,
       `任务：${step.instruction}`,
       step.error ? `错误：${step.error}` : '',
       `结果总长：${output.length} 字符；本段范围：${output.length ? `${start + 1}–${end}` : '0–0'}。`,
@@ -200,7 +200,7 @@ export function workflowReadResult(workflow, options = {}) {
 
   const lines = [...header];
   workflow.steps.forEach((step, index) => {
-    lines.push('', `— 第 ${index + 1} 位成员 · ${AGENT_LABEL[step.agent] ?? step.agent} · ${step.status}${step.promptChars ? ` · 提示 ${step.promptChars} 字符` : ''}`);
+    lines.push('', `— 第 ${index + 1} 位成员 · ${AGENT_LABEL[step.agent] ?? step.agent} · ${step.status}${step.promptChars ? ` · 提示 ${step.promptChars} 字符` : ''}${step.requestedModel ? ` · 请求模型 ${step.requestedModel}` : ''}${step.requestedEffort ? ` · 强度 ${step.requestedEffort}` : ''}`);
     lines.push(`任务：${step.instruction}`);
     if (step.error) lines.push(`错误：${step.error}`);
     if (step.output) {
@@ -211,6 +211,8 @@ export function workflowReadResult(workflow, options = {}) {
       lines.push(`当前进展：${step.activity ?? '执行中'}`);
     }
     if (step.model) lines.push(`实际模型：${step.model}`);
+    else if (step.requestedModel) lines.push(`请求模型：${step.requestedModel}`);
+    if (step.requestedEffort) lines.push(`推理强度：${step.requestedEffort}`);
     if (step.usage) {
       lines.push(`Token：输入 ${step.usage.inputTokens ?? '—'} / 输出 ${step.usage.outputTokens ?? '—'}`);
     }
@@ -300,6 +302,8 @@ function registerTools(ctx, engine) {
             properties: {
               agent: { type: 'string', enum: ['codex', 'antigravity', 'dsh'], description: '执行者：codex、antigravity 或当前 DSH 的独立子代理 dsh。' },
               instruction: { type: 'string', description: '自包含的完整任务、边界与交付物。' },
+              model: { type: 'string', description: '可选：执行器模型 id（Codex/Antigravity 有效，例如 gpt-6-luna 或 gemini-helium-low）；DSH 子代理沿用当前默认模型。' },
+              effort: { type: 'string', description: '可选：推理强度，例如 low / medium / high；轻量任务用 low。' },
             },
             required: ['agent', 'instruction'],
             additionalProperties: false,
@@ -504,6 +508,7 @@ function installDshRunner(ctx, engine) {
         label: `AI 工作台 · ${workflow.title} · 第 ${step.index + 1} 步`,
         signal,
         delivery: 'caller',
+        ...(step.requestedEffort ? { agentOptions: { reasoningEffort: step.requestedEffort } } : {}),
       });
     } catch (error) {
       return { status: 'failed', error: `DSH 子代理启动失败：${error.message}`, text: '', usage: null };

@@ -290,3 +290,30 @@ test('a terminal workflow with an interrupted pending delivery becomes explicitl
     env.cleanup();
   }
 });
+
+test('step model and effort are validated and kept as requested selectors', () => {
+  const env = createLiveEngine();
+  try {
+    const validated = env.engine.validateCreateInput({
+      steps: [
+        { agent: 'codex', instruction: '轻量方案', model: 'gpt-6-luna', effort: 'low' },
+        { agent: 'antigravity', instruction: '配色方案', effort: 'low' },
+        { agent: 'dsh', instruction: '交互评审', effort: 'low' },
+      ],
+    });
+    assert.equal(validated.steps[0].model, 'gpt-6-luna');
+    assert.equal(validated.steps[0].effort, 'low');
+    assert.equal(validated.steps[1].model, null);
+    assert.equal(validated.steps[2].effort, 'low');
+    assert.throws(
+      () => env.engine.validateCreateInput({ steps: [{ agent: 'dsh', instruction: 'x', model: 'gpt-6-luna' }] }),
+      (error) => error instanceof WorkbenchError && /DSH 子代理.*model/.test(error.message),
+    );
+    assert.throws(
+      () => env.engine.validateCreateInput({ steps: [{ agent: 'codex', instruction: 'x', model: 'bad model!' }] }),
+      (error) => error instanceof WorkbenchError && /模型格式无效/.test(error.message),
+    );
+  } finally {
+    env.cleanup();
+  }
+});

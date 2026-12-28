@@ -35,7 +35,8 @@ v1.0 是对 v0.4 的可靠性、界面和开源工程重塑：入口仍然是 `/
 
 ### 工程与发布
 
-- `@local/dsh-ai-workbench@1.0.0`，`engines.dsh: ^0.4.0-rc.1`，无运行时 npm 依赖、无构建步骤。
+- `@local/dsh-ai-workbench@1.0.1`，`engines.dsh: ^0.4.0-rc.1`，无运行时 npm 依赖、无构建步骤。
+- 每个成员可选用 `model` / `effort` 指定轻量模型与推理强度（Codex、Antigravity 传 CLI 参数；DSH 子代理通过 `reasoningEffort`）。
 - Node 内置测试运行器：覆盖引擎状态机、原子存储、迁移与恢复、调度队列、取消/超时收尾、CLI 协议判定、API 边界、界面事件重建与静态发布检查。
 - 提供 `npm run check` 一键发布校验、GitHub Actions CI、MIT LICENSE、CHANGELOG、CONTRIBUTING、SECURITY 与架构文档。
 
@@ -132,13 +133,13 @@ npm run check
 
 ## 验收记录（2026-12-28）
 
-- **运行目标**：DSH `0.4.0-rc.1`，desktop profile；新包安装结果 `application: applied`，版本 `1.0.0`，无 warnings。
+- **运行目标**：DSH `0.4.0-rc.1`，desktop profile；新包安装结果 `application: applied`，版本 `1.0.1`，无 warnings。
 - **真实升级**：安装前先备份旧状态；启动后 `state.json` 从 v2 升为 v3，保留 7 条旧工作流；迁移当时生成 `state.json.bak`（v2，7 条）与 `state.json.v2-<时间>.backup.json`；后续正常写入会继续轮换 `.bak`，而带版本时间的 `v2` 备份保持不变。
 - **工具与技能**：安装后当前会话立即可调用 `ai_workbench_state` / `ai_workbench_create` / `ai_workbench_read`；技能目录出现 `multi-ai`。
 - **真实双模型工作流** `wf-72ff585f`（独立并行，Codex 0.180.0-alpha.5.1 + Antigravity 1.6.4）：两位成员都成功返回预期文本，执行状态 `success`、回传状态 `sent`，累计 Token 输入 26,412 / 输出 1,040。
 - **DSH 子代理工作流** `wf-a7e5adb5`（独立并行，1 位 `dsh` 成员）：子代理成功返回 `DSH_V1_OK`，状态 `success`、回传状态 `sent`，验证真实 `subagents` 链路与自动回传。
 - **真实页面槽位**：`cordis_inspect` 显示 `main` key `ai-workbench` 与 `sidebar.panellist` / `conversation.chat.turnTail` 注册存活。
-- **自动化测试**：36/36 通过（Node v24.22.3，`node --test --test-timeout=20000 test/*.test.mjs`）；包含真实旧数据副本的迁移演练、故障注入与进程收尾测试。
+- **自动化测试**：38/38 通过（Node v24.22.3，`node --test --test-timeout=20000 test/*.test.mjs`）；包含真实旧数据副本的迁移演练、故障注入与进程收尾测试。
 - **界面截图限制**：桌面控制应用授权请求超时（`APP_ACCESS_TIMED_OUT`），因此未获得真实宿主窗口截图；`docs/assets/` 为静态组件预览。实际宿主内的视觉验收仍需在浏览器/桌面控制授权可用的会话中补做。
 
 ## 项目结构

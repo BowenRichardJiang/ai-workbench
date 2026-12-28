@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 — 2026-12-28
+
+### Added
+
+- 每个成员可选指定 `model` 与 `effort`：Codex 映射为 `--model/--effort`，Antigravity 映射为 `--model/--effort`，DSH 子代理通过 `agentOptions.reasoningEffort` 降低思考强度。
+- UI 成员卡展示请求模型与强度（实际模型未上报时回退显示请求值）；工具 schema、API 校验、状态持久化与尝试历史同步保存请求值。
+- 用于轻量模型并行方案征集：Codex `gpt-6-luna`、Antigravity `gemini-helium-low`、DSH 子代理 `deepseek-flash` + `low`。
+- 测试扩展到 38 项。
+
 ## 1.0.0 — 2026-12-28
 
 ### Upgrade notes
