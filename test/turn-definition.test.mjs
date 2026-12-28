@@ -15,6 +15,8 @@ function loadDefinition() {
     useState: () => [undefined, () => {}],
     useEffect: () => {},
     useRef: () => ({ current: null }),
+    useMemo: (factory) => factory(),
+    useId: () => 'test-id',
   };
   const sandbox = {
     window: { __ModuleLoader__: { load: (definition) => { moduleDefinition = definition; } } },

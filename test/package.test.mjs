@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('v0.4 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
+test('v1.0 package exposes only the renamed multi-ai skill with progressive disclosure', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.4.0');
+  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.engines.dsh, '^0.4.0-rc.1');
   assert.equal(pkg.license, 'MIT');
   assert.equal(fs.existsSync(path.join(root, 'LICENSE')), true);
   assert.equal(fs.existsSync(path.join(root, 'CHANGELOG.md')), true);
@@ -25,16 +26,16 @@ test('v0.4 package exposes only the renamed multi-ai skill with progressive disc
   assert.match(skill, /relay/);
   assert.match(skill, /REFERENCE\.md/);
 
-  for (const relative of ['index.js', 'client.js', 'lib/engine.js', 'lib/providers.js', 'lib/api.js']) {
+  for (const relative of ['index.js', 'client.js', 'lib/engine.js', 'lib/providers.js', 'lib/api.js', 'lib/persistence.js']) {
     const text = fs.readFileSync(path.join(root, relative), 'utf8');
     assert.ok(!text.includes('multi-ai-review'), `${relative} has no stale invocation name`);
   }
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  assert.match(readme, /# AI 工作台 v0\.4 · multi-ai/);
+  assert.match(readme, /# AI 工作台 v1\.0 · multi-ai/);
   assert.match(readme, /\/multi-ai 让 Codex 和 Antigravity 独立评审/);
   assert.match(readme, /HANDOFF/);
-  assert.match(readme, /旧命令|改名提示/);
-  assert.match(readme, /BENCHMARK_RESULTS|实测/);
+  assert.match(readme, /验收记录/);
+  assert.match(readme, /真实双模型工作流/);
   assert.ok(!readme.includes('C:\\Users\\'), 'README contains no maintainer-specific absolute path');
 });
 

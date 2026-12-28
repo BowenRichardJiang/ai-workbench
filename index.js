@@ -10,13 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { WorkbenchEngine, WorkbenchError, AGENT_LABEL, MODE_LABEL, summarizeUsage } from './lib/engine.js';
+import { WorkbenchEngine, WorkbenchError, AGENT_LABEL, MODE_LABEL, WORKBENCH_VERSION, summarizeUsage } from './lib/engine.js';
 import { API_PREFIX, createApiHandler } from './lib/api.js';
 
 export const name = 'ai-workbench';
 export const inject = ['webServer', 'tools', 'skills', 'subagents'];
 
-const VERSION = '0.4.0';
+const VERSION = WORKBENCH_VERSION;
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.join(MODULE_DIR, 'skills', 'multi-ai');
 const SKILL_NAME = 'multi-ai';
@@ -75,7 +75,7 @@ export function captureSessionPermission(ctx, agent) {
   try {
     const presets = ctx.get('permissionPresets');
     preset = presets?.current(session) ?? null;
-    if (preset && preset !== 'custom') {
+    if (preset && preset !== 'custom' && preset !== 'CUSTOM_PRESET') {
       const spec = presets.resolve(preset);
       sandbox = spec?.sandbox ?? null;
       approval = spec?.approval ?? null;
@@ -88,7 +88,7 @@ export function captureSessionPermission(ctx, agent) {
     if (!approval) approval = ctx.get('approval')?.overrideOf(session) ?? null;
   } catch {}
   return {
-    preset: preset ?? 'custom',
+    preset: preset === 'CUSTOM_PRESET' ? 'custom' : (preset ?? 'custom'),
     sandbox: sandbox ?? 'workspace-write',
     approval: approval ?? 'ask',
     source: 'session',
@@ -124,13 +124,15 @@ export function captureDefaultPermission(ctx) {
 }
 
 function isSubagentCaller(ctx, agent) {
-  if (!agent) return false;
+  // Fail closed: an unknown caller or a missing subagent service must not be
+  // mistaken for a trusted top-level project director.
+  if (!agent) return true;
   try {
     const subagents = ctx.get('subagents');
-    if (!subagents) return false;
+    if (!subagents || typeof subagents.rootOf !== 'function') return true;
     return subagents.rootOf(agent) !== agent;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -235,6 +237,10 @@ export function stateReport(engine, { sessionId = null, detailed = false } = {})
     `工作台默认权限：${permissionSummary(state.defaultPermission)}。`,
     `当前会话可见工作流 ${visible.length} 个。`,
   ];
+  const storage = engine.getStorageStatus?.();
+  if (storage && !storage.ok) {
+    lines.push(`存储警告：${storage.lastError ?? '状态写入失败'}。请先确认磁盘可写，成功保存后再派工。`);
+  }
   for (const workflow of visible.slice(0, detailed ? 12 : 5)) {
     const done = workflow.steps.filter((step) => step.status === 'success').length;
     lines.push(`- ${workflow.id}｜${workflow.title}｜${workflow.status}｜${MODE_LABEL[workflow.mode] ?? '顺序接力'}｜${done}/${workflow.steps.length}｜回传 ${workflow.delivery?.status ?? '—'}`);
@@ -262,7 +268,7 @@ export function stateReport(engine, { sessionId = null, detailed = false } = {})
 function registerTools(ctx, engine) {
   ctx.effect(() => ctx.tools.register({
     name: 'ai_workbench_state',
-    description: '查看本机可用执行者、当前可继承权限与本会话工作流。派工前先调用；details=true 才展开额度重置时间。',
+    description: '查看本机可用执行者、当前可继承权限、本会话工作流与存储状态。派工前先调用；details=true 才展开额度重置时间。',
     parameters: { type: 'object', properties: { details: { type: 'boolean', description: '展开详细额度、重置时间与更多工作流；默认 false。' } }, additionalProperties: false },
     output,
     async execute(args, exec) {
@@ -277,7 +283,7 @@ function registerTools(ctx, engine) {
 
   ctx.effect(() => ctx.tools.register({
     name: 'ai_workbench_create',
-    description: '创建并后台启动多成员工作流。同题评审用 mode=independent：同时开始、成员互不可见；有前后依赖用 relay（默认，后位收到前位交接摘要）。agent 可为 codex/antigravity/dsh（仅对话发起的流程）。继承主对话权限快照并消耗相应额度。',
+    description: '创建并后台启动多成员工作流。同题评审用 mode=independent：同时开始、成员互不可见；有前后依赖用 relay（默认，后位收到前位交接摘要）。agent 可为 codex/antigravity/dsh（仅对话发起的流程）。继承主对话权限快照并消耗相应额度。同目录有写入能力的其他工作流会自动排队，只读任务可并行；存储异常时会拒绝启动。',
     parameters: {
       type: 'object',
       properties: {
@@ -312,9 +318,9 @@ function registerTools(ctx, engine) {
       const sessionCwd = agent?.session?.header?.cwd;
       const permission = captureSessionPermission(ctx, agent);
       if (!permission) throw new Error('无法读取当前对话的权限快照，未派工。请先在主对话中继续后再试。');
-      if (!engine.providersReady) await engine.waitForProviders(7000);
+      if (!engine.providersReady) await engine.waitForProviders(20000);
       if (!engine.providersReady) {
-        throw new Error('本机 Codex / Antigravity 仍在检测中，尚未派工。请稍后重试。');
+        throw new Error('本机 Codex / Antigravity 仍在检测中（首次启动可能较慢），尚未派工。请稍后重试。');
       }
       for (const [index, step] of args.steps.entries()) {
         const provider = engine.providers?.[step.agent];
@@ -565,10 +571,14 @@ function installCompletionWake(ctx, engine) {
 
 export function apply(ctx, config = {}) {
   const options = config && typeof config === 'object' ? config : {};
+  const maxConcurrentWorkflows = Number.isInteger(options.maxConcurrentWorkflows)
+    ? options.maxConcurrentWorkflows
+    : undefined;
   const engine = new WorkbenchEngine({
     dataDir: typeof options.dataDir === 'string' && options.dataDir.trim() ? options.dataDir : undefined,
     defaultCwd: typeof options.defaultCwd === 'string' && options.defaultCwd.trim() ? options.defaultCwd : undefined,
     defaultPermission: captureDefaultPermission(ctx),
+    ...(maxConcurrentWorkflows !== undefined ? { maxConcurrentWorkflows } : {}),
   });
   installDshRunner(ctx, engine);
   installCompletionWake(ctx, engine);

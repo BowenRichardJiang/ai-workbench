@@ -17,6 +17,7 @@ const fakeEngine = {
   state: { revision: 7 },
   providers: { codex: { available: true }, antigravity: { available: true } },
   quotaCache: {},
+  getStorageStatus() { return { ok: true, lastError: null, lastSavedAt: 123, warnings: [] }; },
   getState() { return { ok: true, workflows: [], providers: this.providers, quotas: this.quotaCache, revision: 7 }; },
   getWorkflow(id) {
     if (id === 'missing') throw new WorkbenchError('找不到', 404);
@@ -66,6 +67,7 @@ test('same-origin API enforces owner scope, validation, delivery, and strips spo
     r = await call('GET', '/workflows/wf-demo');
     assert.equal(r.status, 200);
     assert.equal(r.json.workflow.id, 'wf-demo');
+    assert.equal(r.json.storage.ok, true);
     r = await call('GET', '/workflows/missing');
     assert.equal(r.status, 404);
 
