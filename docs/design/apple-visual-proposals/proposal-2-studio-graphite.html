@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-avatar-mode="official">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案二：精工墨石 · Studio Graphite — AI 工作台视觉探索</title>
+<style>
+  :root {
+    /* Palette — Light (Apple Pro App Anodized Silver & Ink) */
+    --bg-shell: #ECEEF2;
+    --bg-rail: #F4F5F8;
+    --bg-stage: #FFFFFF;
+    --bg-surface: #F7F8FA;
+    --bg-inset: #E8EBF0;
+    --bg-hover: rgba(15, 23, 42, 0.045);
+    --bg-selected: rgba(29, 78, 216, 0.085);
+    --bg-overlay: rgba(15, 23, 42, 0.36);
+
+    --text-primary: #14161A;
+    --text-secondary: #4B5260;
+    --text-tertiary: #6C7484;
+
+    --border-hairline: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+
+    --primary-fill: #181A1F;
+    --primary-hover: #2A2E37;
+    --primary-text: #FFFFFF;
+
+    --accent: #1D4ED8;
+    --accent-soft: rgba(29, 78, 216, 0.10);
+    --success: #15803D;
+    --success-soft: rgba(21, 128, 61, 0.10);
+    --warning: #B45309;
+    --warning-soft: rgba(180, 83, 9, 0.11);
+    --danger: #C81E1E;
+    --danger-soft: rgba(200, 30, 30, 0.09);
+
+    --id-codex: #0E7490;
+    --id-ag: #1D4ED8;
+    --id-wb: #15803D;
+    --id-dsh: #4338CA;
+
+    --shadow-popover: 0 18px 44px -14px rgba(15, 23, 42, 0.22), 0 1px 4px rgba(15, 23, 42, 0.08);
+
+    /* Tighter Concentric Pro Corner Ladder: R_outer = R_inner + padding */
+    --r-window: 14px;  /* modal / drawer outer (p=6 -> 8) */
+    --r-card: 10px;    /* cards & modules (p=4 -> 6) */
+    --r-inner: 6px;    /* inner traces, code sheets, controls */
+    --r-chip: 5px;     /* dense tags */
+
+    --ease-pro: cubic-bezier(0.2, 0.9, 0.25, 1);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  html[data-theme="dark"] {
+    /* Palette — Dark (Apple Studio Graphite, zero pure-black harshness) */
+    --bg-shell: #111214;
+    --bg-rail: #16181B;
+    --bg-stage: #1B1D21;
+    --bg-surface: #22252A;
+    --bg-inset: #2A2E35;
+    --bg-hover: rgba(255, 255, 255, 0.055);
+    --bg-selected: rgba(94, 158, 255, 0.14);
+    --bg-overlay: rgba(0, 0, 0, 0.58);
+
+    --text-primary: #F2F4F8;
+    --text-secondary: #A1A8B6;
+    --text-tertiary: #7A8291;
+
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    --primary-fill: #F2F4F8;
+    --primary-hover: #DCE1EB;
+    --primary-text: #111214;
+
+    --accent: #5E9EFF;
+    --accent-soft: rgba(94, 158, 255, 0.16);
+    --success: #34D399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    --warning: #F5B742;
+    --warning-soft: rgba(245, 183, 66, 0.15);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+
+    --id-codex: #22D3EE;
+    --id-ag: #5E9EFF;
+    --id-wb: #34D399;
+    --id-dsh: #939BFF;
+
+    --shadow-popover: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg-shell);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  button, input { font-family: inherit; color: inherit; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--font-mono); }
+
+  /* Full-bleed 3-Pane Studio Shell */
+  .studio-shell {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr) 316px;
+    background: var(--bg-shell);
+  }
+
+  /* LEFT RAIL: Task Navigation + Docked Utility Quota Bar */
+  .left-rail {
+    background: var(--bg-rail);
+    border-right: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .rail-head {
+    height: 46px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--r-inner);
+    background: var(--primary-fill);
+    color: var(--primary-text);
+    display: grid;
+    place-items: center;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  .tag-dense {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    padding: 1px 6px;
+    border-radius: var(--r-chip);
+  }
+
+  .rail-controls {
+    padding: 10px 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-wrap svg {
+    position: absolute;
+    left: 9px;
+    color: var(--text-tertiary);
+    pointer-events: none;
+  }
+  .search-field {
+    width: 100%;
+    height: 30px;
+    padding: 0 26px 0 28px;
+    border-radius: var(--r-inner);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-stage);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 140ms var(--ease-pro);
+  }
+  .search-field:focus { border-color: var(--accent); }
+
+  .filter-seg {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 2px;
+    background: var(--bg-inset);
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .seg-tab {
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    padding: 4px 2px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-pro), color 140ms var(--ease-pro), transform 100ms ease;
+  }
+  .seg-tab:active { transform: scale(0.97); }
+  .seg-tab.active {
+    background: var(--bg-stage);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .task-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .task-row {
+    width: 100%;
+    text-align: left;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 8px;
+    padding: 8px 9px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: background-color 130ms var(--ease-pro), border-color 130ms var(--ease-pro), transform 100ms ease;
+  }
+  .task-row:hover { background: var(--bg-hover); }
+  .task-row:active { transform: scale(0.985); }
+  .task-row.active {
+    background: var(--bg-selected);
+    border-color: rgba(29, 78, 216, 0.22);
+  }
+  html[data-theme="dark"] .task-row.active {
+    border-color: rgba(94, 158, 255, 0.30);
+  }
+
+  .task-row-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .task-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .task-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .dot-run { background: var(--accent); }
+  .dot-done { background: var(--success); }
+  .dot-fail { background: var(--danger); }
+
+  /* Docked Utility Quota Bar (Bottom of Left Rail) */
+  .quota-dock {
+    border-top: 1px solid var(--border-hairline);
+    padding: 10px 12px 12px;
+    background: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .dock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .dock-link {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 0;
+  }
+  .dock-row {
+    display: grid;
+    grid-template-columns: 62px 1fr 52px;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .dock-meter {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--bg-inset);
+    overflow: hidden;
+  }
+  .dock-meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+  }
+  .dock-val {
+    text-align: right;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  /* CENTER STAGE */
+  .center-stage {
+    background: var(--bg-stage);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .stage-bar {
+    height: 46px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .stage-crumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .stage-crumb strong {
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    height: 29px;
+    padding: 0 10px;
+    border-radius: var(--r-inner);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 130ms var(--ease-pro), border-color 130ms var(--ease-pro), transform 100ms ease;
+  }
+  .btn:hover { background: var(--bg-inset); border-color: var(--border-strong); }
+  .btn:active { transform: scale(0.97); }
+  .btn-icon { width: 29px; padding: 0; justify-content: center; }
+
+  .btn-primary {
+    background: var(--primary-fill);
+    border-color: transparent;
+    color: var(--primary-text);
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: var(--primary-hover); border-color: transparent; }
+
+  .stage-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Compact Topology Strip (3 Member Nodes) */
+  .topo-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .topo-node {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-card);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms var(--ease-pro), background-color 140ms var(--ease-pro);
+  }
+  .topo-node:hover { border-color: var(--border-strong); }
+  .topo-node.active {
+    border-color: var(--accent);
+    background: var(--bg-selected);
+  }
+  .topo-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .avatar-box {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    flex-shrink: 0;
+  }
+  html[data-avatar-mode="virtual"] .avatar-box.is-virtual { border-radius: 50%; }
+  .avatar-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .topo-name { font-size: 12.5px; font-weight: 600; }
+  .topo-sub { font-size: 11px; color: var(--text-tertiary); }
+
+  /* Studio Precision Module Card (outer 10px, pad 4px/12px -> inner 6px) */
+  .module-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-card);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .module-card.is-running {
+    border-color: rgba(29, 78, 216, 0.30);
+    background: var(--bg-stage);
+  }
+  html[data-theme="dark"] .module-card.is-running {
+    border-color: rgba(94, 158, 255, 0.35);
+    background: var(--bg-surface);
+  }
+
+  .mod-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mod-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mod-title { font-size: 13.5px; font-weight: 650; }
+  .mod-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+  }
+
+  /* Live Progress Track */
+  .step-track {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .step-pill {
+    padding: 6px 8px;
+    border-radius: var(--r-inner);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text-secondary);
+  }
+  html[data-theme="dark"] .module-card.is-running .step-pill {
+    background: var(--bg-stage);
+  }
+  .step-pill.now {
+    border-color: var(--accent);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .thin-progress {
+    height: 3px;
+    border-radius: 4px;
+    background: var(--bg-inset);
+    overflow: hidden;
+  }
+  .thin-progress > span {
+    display: block;
+    width: 68%;
+    height: 100%;
+    background: var(--accent);
+    position: relative;
+    overflow: hidden;
+  }
+  .thin-progress > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+    transform: translateX(-100%);
+    animation: scan 1.7s var(--ease-pro) infinite;
+  }
+  @keyframes scan { to { transform: translateX(100%); } }
+
+  /* Expandable Live Trace */
+  .trace-panel {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-inner);
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+  html[data-theme="dark"] .module-card.is-running .trace-panel { background: var(--bg-stage); }
+
+  .trace-bar {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .trace-bar:hover { background: var(--bg-hover); }
+  .chev { transition: transform 180ms var(--ease-pro); }
+  .trace-panel.expanded .chev { transform: rotate(180deg); }
+
+  .trace-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 200ms var(--ease-pro), opacity 160ms ease;
+  }
+  .trace-panel.expanded .trace-collapse {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .trace-collapse-inner { overflow: hidden; }
+
+  .trace-content {
+    border-top: 1px solid var(--border-hairline);
+    padding: 9px 10px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 10px;
+  }
+  .thought-note {
+    font-size: 12px;
+    line-height: 1.58;
+    color: var(--text-secondary);
+    padding: 7px 9px;
+    border-radius: 5px;
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+  }
+  html[data-theme="dark"] .module-card.is-running .thought-note { background: var(--bg-surface); }
+
+  .event-table {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  .event-line {
+    display: grid;
+    grid-template-columns: 12px 92px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+  }
+  html[data-theme="dark"] .module-card.is-running .event-line { background: var(--bg-surface); }
+  .event-arg {
+    color: var(--text-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Outcome Card */
+  .summary-banner {
+    padding: 8px 11px;
+    border-radius: var(--r-inner);
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .md-block {
+    max-width: 68ch;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .md-block h4 { margin: 0 0 5px; font-size: 13.5px; font-weight: 650; }
+  .md-block ul { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 3px; }
+  .md-block code {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    background: var(--bg-inset);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+
+  .deliverable-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .file-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: var(--r-inner);
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms var(--ease-pro), background-color 140ms var(--ease-pro), transform 100ms ease;
+  }
+  .file-row:hover { border-color: var(--accent); background: var(--bg-selected); }
+  .file-row:active { transform: scale(0.98); }
+  .file-row.active-file { border-color: var(--accent); background: var(--bg-selected); }
+  .file-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--bg-inset);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .file-info { min-width: 0; }
+  .file-n { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-s { font-size: 11px; color: var(--text-tertiary); }
+
+  /* RIGHT RAIL: Studio Inspector + Live Read-Only File Peek */
+  .right-inspector {
+    background: var(--bg-rail);
+    border-left: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .inspector-head {
+    height: 46px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kv-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .kv-title {
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--text-tertiary);
+    margin: 0;
+  }
+  .kv-card {
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-card);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .kv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kv-k { color: var(--text-tertiary); }
+  .kv-v { font-weight: 500; color: var(--text-primary); text-align: right; }
+
+  .peek-card {
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-card);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .peek-head {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--bg-surface);
+  }
+  .peek-code {
+    margin: 0;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 250px;
+    overflow-y: auto;
+  }
+
+  .inspector-foot {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+  }
+
+  /* Full Read-Only Preview Drawer (Overlay Sheet) */
+  .overlay-mask {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-overlay);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-pro);
+    z-index: 40;
+  }
+  .overlay-mask.open { opacity: 1; pointer-events: auto; }
+
+  .preview-drawer {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: 540px;
+    max-width: calc(100vw - 20px);
+    background: var(--bg-stage);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-window);
+    box-shadow: var(--shadow-popover);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(calc(100% + 20px));
+    transition: transform 230ms var(--ease-pro);
+    z-index: 50;
+  }
+  .preview-drawer.open { transform: translateX(0); }
+
+  .drawer-top {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .drawer-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    background: var(--bg-rail);
+  }
+  .drawer-pre {
+    margin: 0;
+    padding: 13px;
+    border-radius: 8px;
+    background: var(--bg-stage);
+    border: 1px solid var(--border-hairline);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+  }
+  .drawer-bottom {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  /* Appearance Modal */
+  .modal-wrap {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-overlay);
+    backdrop-filter: blur(4px);
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-pro);
+    z-index: 60;
+  }
+  .modal-wrap.open { opacity: 1; pointer-events: auto; }
+
+  .modal-box {
+    width: 680px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    background: var(--bg-stage);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-window);
+    box-shadow: var(--shadow-popover);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: scale(0.97) translateY(6px);
+    transition: transform 200ms var(--ease-pro);
+  }
+  .modal-wrap.open .modal-box { transform: scale(1) translateY(0); }
+
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  .modal-body {
+    padding: 16px 18px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .style-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .style-card {
+    border: 1.5px solid var(--border-hairline);
+    background: var(--bg-surface);
+    border-radius: var(--r-card);
+    padding: 6px;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: border-color 140ms var(--ease-pro), background-color 140ms var(--ease-pro), transform 100ms ease;
+  }
+  .style-card:hover { border-color: var(--border-strong); }
+  .style-card:active { transform: scale(0.985); }
+  .style-card.selected { border-color: var(--accent); background: var(--bg-selected); }
+
+  /* Realistic Concentric Thumbnails (card 10, pad 6 -> thumb 6) */
+  .thumb {
+    height: 88px;
+    border-radius: var(--r-inner);
+    border: 1px solid var(--border-hairline);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .th-a { background: #F4F5F8; }
+  .th-b { background: #16181B; }
+  .th-c { background: #FAF8F5; }
+  .th-top {
+    height: 13px;
+    padding: 0 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(0,0,0,0.07);
+    background: #FFFFFF;
+  }
+  .th-b .th-top { background: #1B1D21; border-bottom-color: rgba(255,255,255,0.08); }
+  .th-c .th-top { background: #FAF8F5; border-bottom-color: rgba(100,80,50,0.08); }
+  .th-btn { width: 16px; height: 5px; border-radius: 2px; background: #181A1F; }
+  .th-b .th-btn { background: #F2F4F8; }
+  .th-c .th-btn { background: #B45309; }
+  .th-grid { flex: 1; display: grid; gap: 1px; background: rgba(0,0,0,0.06); }
+  .th-b .th-grid { background: rgba(255,255,255,0.07); }
+  .th-g2 { grid-template-columns: 30% 1fr; }
+  .th-g3 { grid-template-columns: 23% 1fr 27%; }
+  .th-pane { background: #FFFFFF; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+  .th-pane.side { background: #F4F5F8; }
+  .th-b .th-pane { background: #1B1D21; }
+  .th-b .th-pane.side { background: #16181B; }
+  .th-c .th-pane { background: #FAF8F5; }
+  .th-bar { height: 4px; border-radius: 2px; background: rgba(0,0,0,0.12); }
+  .th-bar.ac { background: rgba(29,78,216,0.45); width: 72%; }
+  .th-b .th-bar { background: rgba(255,255,255,0.14); }
+  .th-b .th-bar.ac { background: rgba(94,158,255,0.55); }
+  .th-c .th-bar { background: rgba(90,70,45,0.14); }
+  .th-c .th-bar.ac { background: rgba(180,83,9,0.45); }
+  .th-card { flex: 1; border-radius: 3px; background: rgba(0,0,0,0.04); padding: 3px; display: flex; flex-direction: column; gap: 2px; }
+  .th-b .th-card { background: rgba(255,255,255,0.05); }
+  .th-c .th-card { background: #FFFFFF; }
+
+  .setting-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-card);
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .setting-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .setting-item + .setting-item {
+    padding-top: 11px;
+    border-top: 1px solid var(--border-hairline);
+  }
+  .switch-pro {
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    border: none;
+    background: var(--border-strong);
+    padding: 2px;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease-pro);
+  }
+  .switch-pro[aria-checked="true"] { background: var(--accent); }
+  .switch-pro span {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform 180ms var(--ease-pro);
+  }
+  .switch-pro[aria-checked="true"] span { transform: translateX(18px); }
+
+  .avatar-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .avatar-tile {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-inner);
+    padding: 7px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="studio-shell">
+  <!-- LEFT RAIL: TASKS + BOTTOM QUOTA DOCK -->
+  <aside class="left-rail" aria-label="任务导航与额度坞">
+    <div class="rail-head">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        </span>
+        <h1 class="brand-title">AI 工作台</h1>
+      </div>
+      <span class="tag-dense">示例数据</span>
+    </div>
+
+    <div class="rail-controls">
+      <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="search-field" type="search" placeholder="筛选任务、目录或模型" aria-label="筛选任务">
+      </div>
+      <div class="filter-seg" role="tablist">
+        <button class="seg-tab active" data-filter="all">全部 4</button>
+        <button class="seg-tab" data-filter="run">进行 1</button>
+        <button class="seg-tab" data-filter="done">完成 2</button>
+        <button class="seg-tab" data-filter="warn">关注 1</button>
+      </div>
+    </div>
+
+    <div class="task-scroll">
+      <button class="task-row active" data-task="t1">
+        <div class="task-row-h">
+          <span class="task-name">视觉系统同心圆角与暗色层次评审</span>
+          <i class="dot dot-run"></i>
+        </div>
+        <div class="task-meta tnum">
+          <span>独立并行 · 2/3</span>
+          <span>118k · 刚刚</span>
+        </div>
+      </button>
+
+      <button class="task-row" data-task="t2">
+        <div class="task-row-h">
+          <span class="task-name">外观弹窗微缩预览与状态同步检查</span>
+          <i class="dot dot-done"></i>
+        </div>
+        <div class="task-meta tnum">
+          <span>顺序接力 · 2/2</span>
+          <span>84k · 24m</span>
+        </div>
+      </button>
+
+      <button class="task-row" data-task="t3">
+        <div class="task-row-h">
+          <span class="task-name">发布前回归：窄屏切换与额度展示</span>
+          <i class="dot dot-fail"></i>
+        </div>
+        <div class="task-meta tnum">
+          <span>独立并行 · 超时 1</span>
+          <span>102k · 2h</span>
+        </div>
+      </button>
+
+      <button class="task-row" data-task="t4">
+        <div class="task-row-h">
+          <span class="task-name">多助手汇总模板精简与可读性校对</span>
+          <i class="dot dot-done"></i>
+        </div>
+        <div class="task-meta tnum">
+          <span>顺序接力 · 2/2</span>
+          <span>63k · 昨天</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="quota-dock tnum">
+      <div class="dock-head">
+        <span>账户额度坞</span>
+        <button class="dock-link" id="openQuotaInInspector">重置明细</button>
+      </div>
+      <div class="dock-row">
+        <span>Codex</span>
+        <span class="dock-meter"><i style="width:72%;background:var(--id-codex)"></i></span>
+        <span class="dock-val">72%</span>
+      </div>
+      <div class="dock-row">
+        <span>Gemini</span>
+        <span class="dock-meter"><i style="width:89%;background:var(--id-ag)"></i></span>
+        <span class="dock-val">89%</span>
+      </div>
+      <div class="dock-row">
+        <span>WorkBuddy</span>
+        <span class="dock-meter"><i style="width:23.2%;background:var(--id-wb)"></i></span>
+        <span class="dock-val">3.4k</span>
+      </div>
+      <div class="dock-row">
+        <span>DeepSeek</span>
+        <span class="dock-meter"><i style="width:100%;background:var(--id-dsh);opacity:0.45"></i></span>
+        <span class="dock-val">¥128.5</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER STAGE: TOPOLOGY + RUNNING CARD + OUTCOME CARD -->
+  <main class="center-stage">
+    <header class="stage-bar">
+      <div class="stage-crumb">
+        <strong id="stageTitle">视觉系统同心圆角与暗色层次评审</strong>
+        <span class="tag-dense mono">wf-b7c45a12</span>
+      </div>
+      <div class="stage-actions">
+        <button class="btn btn-icon" id="themeBtn" title="切换浅/深色" aria-label="切换浅色或深色">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn" id="appearanceBtn">外观设置</button>
+        <button class="btn btn-primary">+ 新建任务</button>
+      </div>
+    </header>
+
+    <div class="stage-scroll">
+      <!-- Member Execution Topology Bar -->
+      <div class="topo-strip" aria-label="执行成员节点">
+        <button class="topo-node">
+          <div class="topo-left">
+            <span class="avatar-box is-virtual" data-avatar="codex"></span>
+            <div>
+              <div class="topo-name">Codex</div>
+              <div class="topo-sub tnum">已完成 · 1m 28s</div>
+            </div>
+          </div>
+          <i class="dot dot-done"></i>
+        </button>
+        <button class="topo-node active">
+          <div class="topo-left">
+            <span class="avatar-box is-virtual" data-avatar="ag"></span>
+            <div>
+              <div class="topo-name">Antigravity</div>
+              <div class="topo-sub tnum" style="color:var(--accent)">运行中 · 第 3 步</div>
+            </div>
+          </div>
+          <i class="dot dot-run"></i>
+        </button>
+        <button class="topo-node">
+          <div class="topo-left">
+            <span class="avatar-box" data-avatar="dsh"></span>
+            <div>
+              <div class="topo-name">DSH 子代理</div>
+              <div class="topo-sub tnum">已完成 · 1m 52s</div>
+            </div>
+          </div>
+          <i class="dot dot-done"></i>
+        </button>
+      </div>
+
+      <!-- RUNNING MEMBER CARD -->
+      <section class="module-card is-running" aria-label="运行中成员详情">
+        <div class="mod-head">
+          <div class="mod-title-row">
+            <span class="avatar-box is-virtual" data-avatar="ag"></span>
+            <span class="mod-title">Antigravity</span>
+            <span class="tag-dense" style="color:var(--accent);border-color:rgba(29,78,216,0.22)">实时执行中</span>
+          </div>
+          <div class="mod-meta tnum">
+            <span>已耗时 0m 42s</span>
+            <span>·</span>
+            <span class="mono">gemini-3-pro</span>
+          </div>
+        </div>
+
+        <div class="step-track">
+          <div class="step-pill"><span>1. 扫描旧样式</span><span style="color:var(--success)">✓</span></div>
+          <div class="step-pill"><span>2. 核验石墨色阶</span><span style="color:var(--success)">✓</span></div>
+          <div class="step-pill now"><span>3. 输出规范与样例</span><span class="tnum">68%</span></div>
+        </div>
+        <div class="thin-progress"><span></span></div>
+
+        <div class="trace-panel expanded" id="tracePanel">
+          <button class="trace-bar" id="traceBtn" aria-expanded="true">
+            <span>实时进度 / 思维链 / 工具事件（3）</span>
+            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="trace-collapse">
+            <div class="trace-collapse-inner">
+              <div class="trace-content">
+                <div class="thought-note">
+                  <strong>思维链：</strong>Pro 工具台使用三档紧凑同心圆角（14 / 10 / 6px），深色采用 #16181B → #1B1D21 → #22252A 石墨阶梯，避免纯黑下细线刺眼，同时把额度下沉至左栏底部，释放垂直空间。
+                </div>
+                <div class="event-table tnum">
+                  <div class="event-line">
+                    <i class="dot dot-done"></i>
+                    <span class="mono">read_file</span>
+                    <span class="event-arg">client.js (CSS tokens)</span>
+                    <span>21ms</span>
+                  </div>
+                  <div class="event-line">
+                    <i class="dot dot-done"></i>
+                    <span class="mono">audit_radius</span>
+                    <span class="event-arg">14 / 10 / 6 concentric</span>
+                    <span>36ms</span>
+                  </div>
+                  <div class="event-line">
+                    <i class="dot dot-run"></i>
+                    <span class="mono">write_draft</span>
+                    <span class="event-arg">studio-graphite.spec.md</span>
+                    <span style="color:var(--accent)">执行中</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMPLETED OUTCOME CARD -->
+      <section class="module-card" aria-label="成员成果">
+        <div class="mod-head">
+          <div class="mod-title-row">
+            <span class="avatar-box is-virtual" data-avatar="codex"></span>
+            <span class="mod-title">Codex</span>
+            <span class="tag-dense" style="color:var(--success)">已完成交付</span>
+          </div>
+          <div class="mod-meta tnum">
+            <span>用时 1m 28s</span>
+            <span>·</span>
+            <span class="mono">gpt-5.2-codex</span>
+            <span>·</span>
+            <span>64k Token</span>
+          </div>
+        </div>
+
+        <div class="summary-banner">
+          <strong>简要产出说明：</strong>完成高密度三栏壳层与石墨色阶核验，收敛全部控件至 6px/10px 同心圆角，生成 3 份只读配置与评审报告。
+        </div>
+
+        <div class="md-block">
+          <h4>Markdown 评审摘要</h4>
+          <ul>
+            <li><strong>空间效率：</strong>将额度压缩为左栏底部 4 行刻度坞后，主工作区首屏可同时容纳拓扑条、实时追踪与成员成果。</li>
+            <li><strong>同心收敛：</strong>外弹窗 <code>14px</code>、模块卡 <code>10px</code>、内部追踪盒与按钮 <code>6px</code>，边缘干脆无冗余投影。</li>
+            <li><strong>只读预览联动：</strong>点击下方任意产出文件，既可在右侧检查器即时快览，也可一键打开宽幅只读预览抽屉。</li>
+          </ul>
+        </div>
+
+        <div class="deliverable-list">
+          <button class="file-row active-file" data-file="graphite">
+            <span class="file-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+            <span class="file-info">
+              <div class="file-n">graphite-tokens.css</div>
+              <div class="file-s tnum">2.1 KB · 点击预览</div>
+            </span>
+          </button>
+          <button class="file-row" data-file="density">
+            <span class="file-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M8 13h8M8 17h6"/></svg></span>
+            <span class="file-info">
+              <div class="file-n">density-grid.md</div>
+              <div class="file-s tnum">3.4 KB · 点击预览</div>
+            </span>
+          </button>
+          <button class="file-row" data-file="telemetry">
+            <span class="file-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19h16M7 15V9m5 6V5m5 10v-3"/></svg></span>
+            <span class="file-info">
+              <div class="file-n">quota-dock.json</div>
+              <div class="file-s tnum">1.3 KB · 点击预览</div>
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- RIGHT RAIL: INSPECTOR + READ-ONLY QUICK PEEK -->
+  <aside class="right-inspector" aria-label="任务检查器与文件快览">
+    <div class="inspector-head">
+      <span>检查器</span>
+      <span class="tag-dense">只读</span>
+    </div>
+    <div class="inspector-body">
+      <div class="kv-group">
+        <h3 class="kv-title">当前工作流</h3>
+        <div class="kv-card tnum">
+          <div class="kv-row"><span class="kv-k">状态</span><span class="kv-v" style="color:var(--accent)">进行中 (2/3)</span></div>
+          <div class="kv-row"><span class="kv-k">编排模式</span><span class="kv-v">独立并行</span></div>
+          <div class="kv-row"><span class="kv-k">权限快照</span><span class="kv-v">工作目录可写</span></div>
+          <div class="kv-row"><span class="kv-k">工作目录</span><span class="kv-v mono" style="font-size:11px">ai-workbench</span></div>
+          <div class="kv-row"><span class="kv-k">累计消耗</span><span class="kv-v">118k Token</span></div>
+        </div>
+      </div>
+
+      <div class="kv-group">
+        <h3 class="kv-title">文件只读快览</h3>
+        <div class="peek-card">
+          <div class="peek-head">
+            <span class="mono" style="font-size:11.5px;font-weight:600" id="peekName">graphite-tokens.css</span>
+            <button class="dock-link" id="expandDrawerBtn">放大抽屉 →</button>
+          </div>
+          <pre class="peek-code" id="peekCode"></pre>
+        </div>
+      </div>
+
+      <div class="kv-group">
+        <h3 class="kv-title">快捷操作</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button class="btn" style="justify-content:center">导出 Markdown</button>
+          <button class="btn" id="inspectorAppearBtn" style="justify-content:center">外观设置</button>
+        </div>
+      </div>
+    </div>
+    <div class="inspector-foot">
+      <span>方案二 · 精工墨石</span>
+      <span class="tnum">14 / 10 / 6px</span>
+    </div>
+  </aside>
+</div>
+
+<!-- WIDE READ-ONLY PREVIEW DRAWER -->
+<div class="overlay-mask" id="drawerMask"></div>
+<aside class="preview-drawer" id="previewDrawer" role="dialog" aria-modal="true" aria-label="宽幅只读文件预览">
+  <div class="drawer-top">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;">
+        <span id="drawerName">graphite-tokens.css</span>
+        <span class="tag-dense">只读预览</span>
+      </div>
+      <div class="mono" style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;" id="drawerPath">sample/studio-graphite/graphite-tokens.css</div>
+    </div>
+    <button class="btn btn-icon" id="closeDrawerBtn" aria-label="关闭抽屉">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-content">
+    <pre class="drawer-pre" id="drawerCode"></pre>
+  </div>
+  <div class="drawer-bottom">
+    <span>示例文件产出 · 只读模式</span>
+    <button class="btn" id="copyBtn">复制全文</button>
+  </div>
+</aside>
+
+<!-- APPEARANCE SETTINGS MODAL -->
+<div class="modal-wrap" id="appearanceModal" role="dialog" aria-modal="true" aria-labelledby="appearHeading">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="appearHeading">外观设置</h2>
+      <button class="btn btn-icon" id="closeModalBtn" aria-label="关闭弹窗">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-weight:600;font-size:13px;">面板风格</span>
+          <span style="font-size:12px;color:var(--text-tertiary);" id="panelStatus">当前：方案 B · 智核指挥舱</span>
+        </div>
+        <div class="style-grid" role="radiogroup">
+          <button class="style-card" data-panel="A">
+            <div class="thumb th-a">
+              <div class="th-top"><span style="width:18px;height:4px;border-radius:2px;background:rgba(0,0,0,0.18)"></span><span class="th-btn"></span></div>
+              <div class="th-grid th-g2">
+                <div class="th-pane side"><span class="th-bar ac"></span><span class="th-bar"></span><span class="th-bar" style="width:60%"></span></div>
+                <div class="th-pane"><div class="th-card"><span class="th-bar ac"></span><span class="th-bar"></span></div></div>
+              </div>
+            </div>
+            <div style="padding:0 2px;">
+              <div style="display:flex;justify-content:space-between;font-weight:600;font-size:12.5px;"><span>静默精工台</span><span class="tag-dense">A</span></div>
+              <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">双栏布局，顶栏单行额度条</div>
+            </div>
+          </button>
+
+          <button class="style-card selected" data-panel="B">
+            <div class="thumb th-b">
+              <div class="th-top"><span style="width:18px;height:4px;border-radius:2px;background:rgba(255,255,255,0.22)"></span><span class="th-btn"></span></div>
+              <div class="th-grid th-g3">
+                <div class="th-pane side"><span class="th-bar ac"></span><span class="th-bar"></span></div>
+                <div class="th-pane"><div class="th-card"><span class="th-bar ac"></span><span class="th-bar"></span></div><span class="th-bar" style="width:55%"></span></div>
+                <div class="th-pane side"><span class="th-bar"></span><span class="th-bar" style="width:65%"></span></div>
+              </div>
+            </div>
+            <div style="padding:0 2px;">
+              <div style="display:flex;justify-content:space-between;font-weight:600;font-size:12.5px;"><span>智核指挥舱</span><span class="tag-dense">B</span></div>
+              <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">三栏编排，底部额度坞与检查器</div>
+            </div>
+          </button>
+
+          <button class="style-card" data-panel="C">
+            <div class="thumb th-c">
+              <div class="th-top"><span style="width:18px;height:4px;border-radius:2px;background:rgba(90,70,45,0.22)"></span><span class="th-btn"></span></div>
+              <div class="th-grid th-g2">
+                <div class="th-pane"><span class="th-bar ac"></span><span class="th-bar" style="width:65%"></span></div>
+                <div class="th-pane" style="padding:5px 11px;"><div class="th-card"><span class="th-bar ac"></span><span class="th-bar"></span></div></div>
+              </div>
+            </div>
+            <div style="padding:0 2px;">
+              <div style="display:flex;justify-content:space-between;font-weight:600;font-size:12.5px;"><span>编辑部画布</span><span class="tag-dense">C</span></div>
+              <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">暖纸居中研报，顶栏胶囊额度</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-box">
+        <div class="setting-item">
+          <div>
+            <div style="font-weight:600;font-size:13px;">界面主题</div>
+            <div style="font-size:11.5px;color:var(--text-tertiary);">在阳极银浅色与深空石墨暗色间切换</div>
+          </div>
+          <div class="filter-seg" style="grid-template-columns:1fr 1fr;width:132px;">
+            <button class="seg-tab active" id="mLight">浅色</button>
+            <button class="seg-tab" id="mDark">深色</button>
+          </div>
+        </div>
+        <div class="setting-item">
+          <div>
+            <div style="font-weight:600;font-size:13px;">虚拟形象模式</div>
+            <div style="font-size:11.5px;color:var(--text-tertiary);">Codex 与 Antigravity 启用二创头像，DSH 子代理保持 Q 版</div>
+          </div>
+          <button class="switch-pro" id="vSwitch" role="switch" aria-checked="false" aria-label="虚拟形象模式"><span></span></button>
+        </div>
+      </div>
+
+      <div class="avatar-row">
+        <div class="avatar-tile"><span class="avatar-box is-virtual" data-avatar="codex"></span><div><div style="font-size:12px;font-weight:600;">Codex</div><div style="font-size:11px;color:var(--text-tertiary);" data-lbl="codex">官方图标</div></div></div>
+        <div class="avatar-tile"><span class="avatar-box is-virtual" data-avatar="ag"></span><div><div style="font-size:12px;font-weight:600;">Antigravity</div><div style="font-size:11px;color:var(--text-tertiary);" data-lbl="ag">官方图标</div></div></div>
+        <div class="avatar-tile"><span class="avatar-box" data-avatar="dsh"></span><div><div style="font-size:12px;font-weight:600;">DSH 子代理</div><div style="font-size:11px;color:var(--text-tertiary);">Q 版鲸鱼娘</div></div></div>
+        <div class="avatar-tile"><span class="avatar-box" data-avatar="wb"></span><div><div style="font-size:12px;font-weight:600;">WorkBuddy</div><div style="font-size:11px;color:var(--text-tertiary);">平台图标</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const AVATARS = {
+    codex: {
+      virtualImg: '../../../assets/avatars/chatgpt_anime_avatar.webp',
+      svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--id-codex)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9.5 9.5 14.5 14.5M14.5 9.5 9.5 14.5"/></svg>',
+      vName: '白龙娘'
+    },
+    ag: {
+      virtualImg: '../../../assets/avatars/gemini_anime_avatar.webp',
+      svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--id-ag)" stroke-width="2" stroke-linecap="round"><path d="M12 3 14.6 9.4 21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z"/></svg>',
+      vName: '星芒 Gemini 娘'
+    },
+    dsh: {
+      img: '../../../assets/avatars/deepseek_chibi_avatar.webp',
+      svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--id-dsh)" stroke-width="2" stroke-linecap="round"><path d="M4 13c2-5 10-7 16-3-1 5-6 9-12 8-2-.3-3.5-2-4-5z"/></svg>'
+    },
+    wb: {
+      img: '../../../assets/workbuddy-logo.png',
+      svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--id-wb)" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 10l2.5 5L13 10l2.5 5L18 10"/></svg>'
+    }
+  };
+
+  const FILES = {
+    graphite: {
+      name: 'graphite-tokens.css',
+      path: 'sample/studio-graphite/graphite-tokens.css',
+      content: `/* 方案二：精工墨石 · 紧凑同心阶梯 (示例数据) */\n:root {\n  --r-window: 14px; /* 弹窗与抽屉外框 (pad 6 -> 8) */\n  --r-card:   10px; /* 模块卡片与节点 (pad 4 -> 6) */\n  --r-inner:   6px; /* 内嵌日志、按钮与输入框 */\n}\n\n/* 深空石墨阶梯：拒绝纯黑硬切 */\nhtml[data-theme="dark"] {\n  --bg-rail:    #16181B;\n  --bg-stage:   #1B1D21;\n  --bg-surface: #22252A;\n}`
+    },
+    density: {
+      name: 'density-grid.md',
+      path: 'sample/studio-graphite/density-grid.md',
+      content: `# 精工墨石空间密度规格（示例）\n\n- 顶栏高度压缩至 46px，单行呈现面包屑与主操作。\n- 4 家额度收敛于左栏底部 132px 刻度坞，不占用主画布纵向空间。\n- 右侧 316px 检查器常驻任务属性与文件快览，点击可拉出 540px 宽幅只读抽屉。`
+    },
+    telemetry: {
+      name: 'quota-dock.json',
+      path: 'sample/studio-graphite/quota-dock.json',
+      content: `{\n  "codex": { "5h": "72%", "reset": "17:23", "7d": "58%" },\n  "antigravity": { "modelGroup": "Gemini Models", "5h": "89%", "7d": "81%" },\n  "workbuddy": { "remaining": 3465.1, "total": 14917 },\n  "deepseek": { "topupCNY": 128.5, "grantCNY": 5.0 }\n}`
+    }
+  };
+
+  let currentFile = 'graphite';
+
+  function renderAvatars() {
+    const isV = document.documentElement.dataset.avatarMode === 'virtual';
+    document.querySelectorAll('[data-avatar]').forEach((el) => {
+      const k = el.dataset.avatar;
+      const m = AVATARS[k];
+      const src = m.img || (isV ? m.virtualImg : null);
+      if (src) {
+        el.innerHTML = `<img src="${src}" alt="${k}">`;
+        el.querySelector('img').onerror = () => { el.innerHTML = m.svg; };
+      } else {
+        el.innerHTML = m.svg;
+      }
+    });
+    document.querySelector('[data-lbl="codex"]').textContent = isV ? AVATARS.codex.vName : '官方图标';
+    document.querySelector('[data-lbl="ag"]').textContent = isV ? AVATARS.ag.vName : '官方图标';
+  }
+
+  function loadFile(key, openSheet) {
+    currentFile = key;
+    const f = FILES[key] || FILES.graphite;
+    document.getElementById('peekName').textContent = f.name;
+    document.getElementById('peekCode').textContent = f.content;
+    document.getElementById('drawerName').textContent = f.name;
+    document.getElementById('drawerPath').textContent = f.path;
+    document.getElementById('drawerCode').textContent = f.content;
+    document.querySelectorAll('.file-row').forEach((r) => r.classList.toggle('active-file', r.dataset.file === key));
+    if (openSheet) {
+      document.getElementById('drawerMask').classList.add('open');
+      document.getElementById('previewDrawer').classList.add('open');
+    }
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawerMask').classList.remove('open');
+    document.getElementById('previewDrawer').classList.remove('open');
+  }
+
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const dark = theme === 'dark';
+    document.getElementById('mLight').classList.toggle('active', !dark);
+    document.getElementById('mDark').classList.toggle('active', dark);
+  }
+
+  function openModal() { document.getElementById('appearanceModal').classList.add('open'); }
+  function closeModal() { document.getElementById('appearanceModal').classList.remove('open'); }
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+  document.getElementById('mLight').addEventListener('click', () => setTheme('light'));
+  document.getElementById('mDark').addEventListener('click', () => setTheme('dark'));
+
+  document.getElementById('traceBtn').addEventListener('click', () => {
+    const p = document.getElementById('tracePanel');
+    const open = p.classList.toggle('expanded');
+    document.getElementById('traceBtn').setAttribute('aria-expanded', String(open));
+  });
+
+  document.querySelectorAll('.file-row').forEach((row) => {
+    row.addEventListener('click', () => loadFile(row.dataset.file, true));
+  });
+  document.getElementById('expandDrawerBtn').addEventListener('click', () => loadFile(currentFile, true));
+  document.getElementById('openQuotaInInspector').addEventListener('click', () => loadFile('telemetry', true));
+  document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+  document.getElementById('drawerMask').addEventListener('click', closeDrawer);
+
+  document.getElementById('copyBtn').addEventListener('click', (e) => {
+    if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById('drawerCode').textContent).catch(() => {});
+    e.currentTarget.textContent = '已复制';
+    setTimeout(() => { e.target.textContent = '复制全文'; }, 1200);
+  });
+
+  document.getElementById('appearanceBtn').addEventListener('click', openModal);
+  document.getElementById('inspectorAppearBtn').addEventListener('click', openModal);
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  document.getElementById('appearanceModal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  const pNames = { A: '方案 A · 静默精工台', B: '方案 B · 智核指挥舱', C: '方案 C · 编辑部画布' };
+  document.querySelectorAll('.style-card').forEach((c) => {
+    c.addEventListener('click', () => {
+      document.querySelectorAll('.style-card').forEach((x) => x.classList.remove('selected'));
+      c.classList.add('selected');
+      document.getElementById('panelStatus').textContent = '当前：' + pNames[c.dataset.panel];
+    });
+  });
+
+  const vSwitch = document.getElementById('vSwitch');
+  vSwitch.addEventListener('click', () => {
+    const next = vSwitch.getAttribute('aria-checked') !== 'true';
+    vSwitch.setAttribute('aria-checked', String(next));
+    document.documentElement.dataset.avatarMode = next ? 'virtual' : 'official';
+    renderAvatars();
+  });
+
+  document.querySelectorAll('.seg-tab[data-filter]').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.seg-tab[data-filter]').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+    });
+  });
+
+  const titles = {
+    t1: '视觉系统同心圆角与暗色层次评审',
+    t2: '外观弹窗微缩预览与状态同步检查',
+    t3: '发布前回归：窄屏切换与额度展示',
+    t4: '多助手汇总模板精简与可读性校对'
+  };
+  document.querySelectorAll('.task-row').forEach((r) => {
+    r.addEventListener('click', () => {
+      document.querySelectorAll('.task-row').forEach((x) => x.classList.remove('active'));
+      r.classList.add('active');
+      document.getElementById('stageTitle').textContent = titles[r.dataset.task];
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeDrawer(); closeModal(); }
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'dark') setTheme('dark');
+  if (params.get('modal') === 'appearance') openModal();
+  loadFile('graphite', params.get('drawer') === 'open');
+  renderAvatars();
+})();
+</script>
+</body>
+</html>

@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-ai-workbench",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "license": "MIT",
-  "description": "AI group-chat workbench for DeepSeek Harness: parallel or relay workflows with Codex, Antigravity and DSH subagents, official platform marks, and an optional original virtual-persona mode.",
+  "description": "AI group-chat workbench for DeepSeek Harness: parallel or relay workflows with Codex, Antigravity, WorkBuddy and DSH subagents, native desktop session visibility, quota rings and reset times, WorkBuddy credits and DeepSeek wallet balances, official platform marks, and an optional virtual-persona mode.",
   "type": "module",
   "repository": {
     "type": "git",

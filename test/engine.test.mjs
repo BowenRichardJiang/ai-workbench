@@ -53,6 +53,123 @@ const fullPermission = {
   capturedAt: 123,
 };
 
+test('v3 progress survives save/load, deduplicates, redacts, and is cleared only for rerun steps', async (t) => {
+  const { engine, cleanup } = createHarness();
+  t.after(cleanup);
+  engine.state.version = 3;
+  const wf = engine.createWorkflow({ steps: [{ agent: 'dsh', instruction: 'A' }, { agent: 'dsh', instruction: 'B' }] });
+  const [first, second] = wf.steps;
+  let late;
+  engine.dshRunner = async ({ step, onEvent }) => {
+    late = onEvent;
+    onEvent(null);
+    onEvent({ get kind() { throw new Error('bad event'); } });
+    onEvent({ kind: 'reasoning', text: '思考 token=sensitive' });
+    onEvent({ kind: 'reasoning', text: '思考 token=sensitive' });
+    onEvent({ kind: 'reasoning', id: 'update', text: '第一版' });
+    onEvent({ kind: 'reasoning', id: 'update', text: '思'.repeat(2300) });
+    onEvent({ kind: 'artifact', path: './dir\\report.md', changeType: 'write', status: 'requested', text: '写入请求' });
+    onEvent({ kind: 'artifact', path: 'dir/report.md', changeType: 'update', status: 'completed', text: '报告变更' });
+    onEvent({ kind: 'artifact', path: 'deleted', changeType: 'delete', status: 'completed' });
+    for (const file of ['/outside', '../outside', 'a/../b', 'C:out', 'a\0b', '\\\\host\\dir', 'a'.repeat(513)]) {
+      onEvent({ kind: 'artifact', path: file, text: '无效路径' });
+    }
+    onEvent({ kind: 'subagent', key: 'agent', role: '审'.repeat(140), name: 'N'.repeat(10),
+      promptPreview: 'password=sensitive ' + '等'.repeat(500), status: 'running', tool: 'invoke_subagent', text: '子代理运行中' });
+    assert.equal(step.activity, '子代理运行中');
+    const detail = { kind: 'antigravity-transcript', uri: 'file:///test/log', available: true };
+    onEvent({ kind: 'subagent', key: 'agent', nativeId: 'c123', status: 'completed', durationMs: 230, detail, text: '已完成' });
+    onEvent({ kind: 'subagent', key: 'alias', nativeId: 'c123', status: 'completed' });
+    onEvent({ kind: 'subagent', key: 'pending', status: 'waiting', text: '等待' });
+    onEvent({ kind: 'subagent', key: 'invalid', status: 'fake' });
+    return step === first ? { status: 'success', text: 'done' } : { status: 'failed', error: 'fail' };
+  };
+  await engine.runWorkflow(wf.id);
+  late({ kind: 'reasoning', text: 'late' });
+  for (const step of wf.steps) {
+    assert.equal(step.backend.id, 'dsh-subagent');
+    assert.equal(step.backend.startedAt, step.startedAt);
+    assert.deepEqual(step.reasoning.map((item) => item.seq), [1, 2]);
+    assert.equal(step.reasoning[1].truncated, true);
+    assert.ok(step.reasoning[1].text.length <= 2000);
+    assert.doesNotMatch(JSON.stringify(step), /sensitive/);
+    assert.deepEqual(step.artifacts.map((item) => [item.path, item.action, item.status, item.exists]), [
+      ['dir/report.md', 'modified', 'completed', null], ['deleted', 'deleted', 'completed', null],
+    ]);
+    assert.ok(step.artifacts[0].lastSeenAt >= step.artifacts[0].firstSeenAt);
+    assert.deepEqual(step.subagents.map((item) => item.status), ['completed', 'unknown', 'unknown']);
+    const child = step.subagents[0];
+    assert.equal(child.nativeId, 'c123');
+    assert.equal(child.durationMs, 230);
+    assert.equal(child.detail.uri, 'file:///test/log');
+    assert.equal(child.promptPreview.length, 300);
+    assert.equal(child.role.length, 120);
+    assert.ok(step.logs.some((log) => log.text === '写入请求'));
+  }
+  for (const opts of [{}, { step: 2 }]) assert.match(workflowReadResult(wf, opts).report, /dir\/report.md · modified · completed/);
+  const loaded = engine.loadState();
+  assert.equal(loaded.version, 3);
+  assert.deepEqual(loaded.workflows[0].steps, wf.steps);
+  engine.resumeWorkflow(wf.id);
+  assert.equal(first.artifacts.length, 2);
+  assert.equal(second.attempts[0].subagents.length, 3);
+  assert.equal(second.backend.startedAt, undefined);
+  for (const key of ['reasoning', 'subagents', 'artifacts']) assert.deepEqual(second[key], []);
+});
+
+test('legacy and malformed v3 state use unknown capabilities, bounded data and safe recovery', (t) => {
+  const { engine, cleanup } = createHarness();
+  t.after(cleanup);
+  const state = { version: 3, workflows: [{ status: 'running', steps: [
+    { agent: 'codex', status: 'success' },
+    { agent: 'antigravity', status: 'running', backend: { id: 'bad' },
+      reasoning: [null, { text: {} }, { text: 'ok' }], artifacts: [null, { path: '../x' }, { path: 'ok' }],
+      subagents: [null, { status: 'completed' }, { id: 'a', status: 'running', source: 'invalid', parentId: 'missing' }] },
+  ] }] };
+  engine.state = engine.normalizeState(state);
+  const [old, bad] = engine.state.workflows[0].steps;
+  assert.equal(old.backend.id, 'legacy');
+  assert.equal(old.backend.capabilities.subagents, 'unknown');
+  for (const key of ['reasoning', 'subagents', 'artifacts']) assert.deepEqual(old[key], []);
+  assert.equal(bad.backend.id, 'unknown');
+  assert.equal(bad.reasoning.length, 1);
+  assert.equal(bad.artifacts[0].action, 'referenced');
+  assert.equal(bad.subagents.length, 1);
+  assert.equal(bad.subagents[0].source, 'other');
+  assert.equal(bad.subagents[0].parentId, null);
+  engine.recoverInterrupted();
+  assert.equal(bad.subagents[0].status, 'unknown');
+  assert.deepEqual(engine.normalizeState(engine.state), engine.state);
+});
+
+test('progress stays within byte and count budgets and retains active subagents on cancellation', async (t) => {
+  const { engine, cleanup } = createHarness();
+  t.after(cleanup);
+  const workflow = engine.createWorkflow({ steps: [{ agent: 'dsh', instruction: 'x' }] });
+  engine.dshRunner = async ({ onEvent }) => {
+    onEvent({ kind: 'subagent', key: 'active', status: 'starting' });
+    for (let i = 0; i < 340; i++) {
+      onEvent({ kind: 'reasoning', text: i + '长'.repeat(1800) });
+      onEvent({ kind: 'subagent', key: String(i), status: 'failed', promptPreview: '长'.repeat(300) });
+      onEvent({ kind: 'artifact', path: i + '长'.repeat(150) });
+    }
+    engine.cancelWorkflow(workflow.id);
+    return { status: 'success', text: 'late' };
+  };
+  await engine.runWorkflow(workflow.id);
+  const [step] = workflow.steps;
+  for (const [key, count, kib] of [['reasoning', 160, 64], ['subagents', 64, 32], ['artifacts', 300, 24]]) {
+    assert.ok(step[key].length && step[key].length <= count);
+    assert.ok(Buffer.byteLength(JSON.stringify(step[key])) <= 1024 * kib);
+  }
+  assert.equal(step.reasoning.at(-1).seq, 340);
+  assert.ok(step.reasoning.length >= 20);
+  assert.equal(step.reasoning.at(-20).seq, 321);
+  assert.equal(step.subagents[0].status, 'cancelled');
+  assert.equal(step.subagents[1].status, 'failed');
+  assert.equal(step.status, 'cancelled');
+});
+
 function deferred() {
   let resolve;
   let reject;

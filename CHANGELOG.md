@@ -1,5 +1,109 @@
 # Changelog
 
+## 1.4.0 — 2027-01-02
+
+> 按用户明确的发版指令发布 `1.4.0`：版本号、README、CHANGELOG 与测试同步更新，并推送至 GitHub。
+
+### Changed · Codex 任务出现在原生会话列表
+
+- **Codex 默认执行通道改为 `codex app-server` 会话**：用 `thread/start` + `turn/start` 创建交互来源（`source: vscode`）的会话，与 Codex 桌面端共用 `~/.codex` 会话库，因此 `/multi-ai` 派给 Codex 的任务（提示词、过程、最终答复）会出现在 Codex 桌面端原生会话列表；旧 `codex exec` 的 `source: exec` 会被桌面端默认过滤，保留为 `runCodexExecTask` 旧无头通道。
+- **能力保持**：模型/effort、权限快照（`sandbox` + `approvalPolicy`）、阶段过滤、用量（取 `tokenUsage.total`）、推理状态、文件产出、内部子代理（`spawnAgent` starting/running + 终态更新）、取消/超时 `turn/interrupt` 与进程树清理。无交互审批界面时，命令/文件/权限/用户输入/MCP 交互/动态工具请求一律自动拒绝或返回空答案（fail-closed）。
+- **测试与验收**：新增 `test/providers-codex-appserver.test.mjs`（9 项）；真实本机验收：新 `runCodexTask` 跑通 `WORKBENCH-VISIBLE-OK`，`~/.codex/state_5.sqlite` 记录 `source=vscode`、`originator=dsh-ai-workbench`，默认 `thread/list`（`sourceKinds: []`）可见该会话；`codex.exe` 探测进程已清理。
+
+### Changed · Antigravity 任务进入桌面端原生会话
+
+- **根因**：`agy --input-format stream-json` 默认写入 `~/.gemini/antigravity-cli`（`app_data_dir=antigravity-cli`、`source=CLI (17)`、`cliInvocationMode=STREAM_JSON (2)`），而 Antigravity Desktop 只把 `app_data_dir=antigravity` 的交互来源会话放进左侧栏；CLI 摘要仅用于 `@` 搜索，不进入原生会话列表。
+- **改造**：`runAntigravityTask` 改用官方 ACP stdio 协议 `agy acp --stdio --app-data-dir antigravity`（`antigravityAcpArgs`），会话写入桌面端 `~/.gemini/antigravity/conversations/<id>.db` 与 `conversation_summaries.db`，独立 `agy acp` `session/list` / `session/load` 可恢复；旧 stream-json 实现保留为 `runAntigravityStreamTask`。真实端到端验证会话已清理。
+- **保留**：流式事件、权限 fail-closed、模型/effort、Token 用量、内部子代理（`invoke_subagent`）、显式文件产出、取消/超时与 `session/cancel`、错误脱敏；新增 `test/providers-antigravity-acp.test.mjs`（5 组）并更新通用 provider 回归。
+
+### Changed · WorkBuddy 任务出现在原生会话历史
+
+- **WorkBuddy 会话持久化并登记到桌面端原生历史**：`workbuddyTaskArgs` 移除 `--no-session-persistence` 并生成/传入 `--session-id`，内置 CLI 将 transcript 写入 `~/.workbuddy/projects/<cwd-slug>/<sessionId>.jsonl`；任务结束（成功、失败、取消有 transcript 时）由 `lib/workbuddy-sessions.js` 校验 transcript 后向 `workbuddy.db` 的 `sessions` 表 upsert 当前账号的一行（标题取工作流标题/任务首行），桌面端历史即可列出并通过 `workbuddy://chat/<id>` 打开。登记失败不影响任务结果；云端模型仍使用独立 `~/.codebuddy` 配置，不进入桌面历史。
+- **保留**：本地模型不扣 credits、云端独立登录与凭据隔离、`sanitizeChildEnv`、流式事件、Token 用量、文件产出、超时/取消、错误脱敏与既有测试语义；新增 `test/workbuddy-sessions.test.mjs` 与 WorkBuddy 注册集成测试。
+
+### Added · 官方后端与 Claude Code 成员
+
+- **新成员 `claude`（Claude Code）**：仅接官方稳定后端 `claude-code`（`@deepseek-ai/dsh-subagent-claude-code`），不依赖本地 `claude` CLI；官方包缺失时明确失败，不回落本地 CLI。
+- **Codex 可选官方后端**：`agent: "codex"` 默认本地 CLI，可选 `backend: "official"`，通过 `ctx.subagents.startActivation` 调用 provider `codex`（`@deepseek-ai/dsh-subagent-codex`）。
+- **动态探测、零硬依赖**：按 `ctx.subagents.getProvider` 与 `subagent/provider-added|removed` 事件刷新，`/ai-workbench/api/state` 暴露 `backends.official.{codex,claudeCode}`（`available / providerName / toolName / requiresParent / inheritsPermission / reason / hint`）；`available=true` 仅表示 provider 已加载。
+- **官方后端边界**：仅返回最终答复或脱敏安全诊断，无用量/思考/工具时间线/内部子代理/文件清单，不接受 `model`/`effort`，不支持续接；权限由官方插件 `permissionMode` 决定、不继承工作台权限快照；要求发起会话在线，手动工作台选择官方成员生成 `/multi-ai` 指令供复制到对话派工。
+- **与官方工具共存**：工作台保持编排与审计层定位，`ai_workbench_*` 与官方 `subagent_codex` / `subagent_claude_code` 工具名和 provider 名不冲突，两条 Codex 路径各自消耗额度。
+
+### Added · 进度、成果、文件与子代理可视化
+
+- **步骤数据契约扩展（state 仍为 v3，向后兼容）**：`step` 新增 `backend`（含能力位）、`reasoning[]`、`subagents[]`、`artifacts[]`；旧状态归一化为兼容默认值，畸形字段容错丢弃；引擎为新建步骤写入默认值并按上限裁剪。
+- **运行中进度/思维链与工具时间线**：成员卡默认折叠，仅显示最近摘要；展开后合并展示思考/摘要、工具事件、子代理事件与能力说明；不伪造思维链，Codex 仅状态提示、Antigravity 仅 thinking token 计数。
+- **成果摘要与安全轻量 Markdown**：产出说明摘要 + 只渲染文本节点的标题/列表/代码/行内强调，不渲染 HTML、链接或远程图片。
+- **文件产出与只读预览**：`step.artifacts[]` 记录 provider 报告的文件路径/动作/报告状态；工作台提供只读预览对话框（分页、UTF-8 边界、截断提示、二进制提示、错误提示、焦点回流）与「用系统默认应用打开」。
+- **只读文件 API**：新增 `GET .../artifacts/:artifactId/meta`、`GET .../preview?offset=&limit=`、`POST .../open`；owner + 同源校验、服务端 artifact id 索引、realpath/lstat 拒绝符号链接与越界、`O_NOFOLLOW`、64 KiB 预览上限/256 KiB 总上限、415 二进制、安全响应头；拒绝打开可执行/脚本/快捷方式。无 diff、无下载。
+- **内部子代理卡**：Codex 解析 `collab_tool_call(spawn_agent)` 的 `starting/running` 与 `agentsStates` 终态（父任务结束未终态为 `unknown`，`sub_agent_activity.completed` 不单独判定成功）；Antigravity 通过 ACP `tool_call`/`tool_call_update`（`invoke_subagent`）显示角色、提示预览、状态与耗时（旧 stream-json 的 `step_type: "subagent"` ACTIVE/DONE 继续支持）；DSH、官方后端、WorkBuddy 无内部明细。
+
+### Changed · 视觉与头像
+
+- **统一视觉语言「云母浮岛」**：方案一的同心圆角阶梯（20/18/14/10/8/6px）、发丝边、柔和分层阴影与缓动 token 统一应用到 A/B/C 三套面板，保留各自布局与主题色人格（A 系统蓝、B 冷白/深碳青蓝、C 暖纸/暖焦炭琥珀）；外观设置 A/B/C 预览改用三张真实风格缩略图（`assets/previews/` 480×300 WebP 内联）。
+- **头像语义调整**：官方模式下项目总监与 DSH 子代理共用 DeepSeek 官方鲸鱼标识、子代理加左下「子」徽标；虚拟模式下项目总监=鲸鱼娘、DSH 子代理=Q 版鲸鱼娘（无角标）、Codex=白龙娘、Antigravity=星芒 Gemini 娘；Claude Code 两种模式使用内联平台风格图标；WorkBuddy 始终平台图标。
+- **调色板**：6 套调色板由 28 增至 **29 token**（新增 `claude` 身份色与官方标识色相关校验）；`npm run check` 同步校验 6×29-token 调色板与内联预览图。
+
+### Security
+
+- 外部 CLI 子进程按 provider 清洗无关凭据环境变量（`sanitizeChildEnv`），保留各自原生认证变量，并剔除 WorkBuddy 会话文件描述符变量。
+- 错误与进度统一脱敏（`redactSecrets` / `redactProgress`），CLI 错误归因为安全类别与 OS 码，减少 raw stderr 曝光；官方安全诊断脱敏并截断。
+- Codex 最终答复阶段过滤：`final_answer > partial_answer > 无阶段旧版`；`commentary` 只作进度提示，不作最终答复，仅返回 commentary 明确失败。
+
+### Verification（如实记录）
+
+- 自动化测试 **125/125 通过**；`npm run check` 通过；无头 Chrome 桌面 A/B/C 与 390px 内联场景通过。
+- 隔离测试 profile 共存实测：三插件可同时加载、工具/provider 名不冲突、工作台 state 可发现 `codex`/`claude-code` 可用；但真实调用均失败：Codex 随包 `0.153.4` 在 `turn` 阶段 `product-error`（已登录，根因未定位），Claude 因本机缺原生 Claude 登录/设置而 `invalid-result`（需用户登录后复测）；`available=true` 不代表可执行。详见 `docs/design/official-provider-coexist-test.md`。
+- 当前 desktop profile 未安装官方包；系统默认应用打开与真实宿主内交互未实测；真实模型事件流取决于各后端；无文件 diff/下载；DSH 子代理只有心跳、无内部步骤/用量；Codex/Antigravity 自身子代理只能看到外壳。
+- 版本升至 `1.4.0`；自动化测试 **125/125 通过**、`node scripts/check-bundle.mjs` 通过；三端原生会话验收工作流 `wf-dd994794` 成功；已按用户明确发版指令提交并推送 GitHub。
+
+## 1.3.0 — 2026-12-30
+
+### Changed · 本地面板迭代
+
+- 完整实现设计 v1.4 全部三套面板风格并纳入「外观设置」实时切换与持久化（`localStorage['aiwb.panelStyle']`，默认方案 A，存储不可用时退回内存并提示）：
+  - **方案 A · 静默精工台（默认）**：紧凑顶栏与单行额度遥测条、独立滚动列表与详情、窄屏列表/详情单视图切换。
+  - **方案 B · 智核指挥舱**：冷白／深碳三栏驾驶舱（左任务栏 + 底置舰队额度坞 / 中央执行拓扑与独立并行双栏对比舞台 / 右侧任务检查器）；中屏检查器收起为抽屉，390px 窄屏切为「任务 / 执行 / 额度」底部三标签栏。
+  - **方案 C · 编辑部画布**：暖纸感（浅）/ 暖焦炭（深）研报画布，48px 轻顶栏 + 额度胶囊浮层 + 可收合静默目录侧栏 + 居中 860px 无框长文流；窄屏侧栏转为滑出抽屉、正文全宽。
+- 调整头像与徽标语义并全端统一（三套面板、列表、成员卡、新建弹窗、外观预览、对话内联看板）：
+  - 项目总监始终显示正常 DeepSeek 平台官方标识，移除旧「总」徽标，不再参与虚拟形象切换（移除鲸鱼女仆头像）。
+  - DSH 子代理在官方与虚拟模式下均固定使用二次元 Q 版鲸鱼娘头像，并在头像左下角显示「子」徽标（带高对比描边与 `overflow: visible` 防裁切）。
+  - Codex / Antigravity 继续随虚拟形象开关切换；WorkBuddy 始终使用平台图标。
+- 方案 A 的额度摘要和四卡明细互斥显示。保留重置时间、WorkBuddy 积分构成、DeepSeek 充值与赠金、旧值警告和刷新重试。
+- 增加成员速跳、可折叠总监简报、目录与示例命令复制、键盘搜索和内联二次确认。统一新建、确认、外观和对话看板的浅深主题及减少动态效果支持。
+- 复核修正（2026-12-31）包括 B 的浅色主题、可收起检查器、新建节点预览、成员对比与内联展开，以及 C 的容器内额度浮层与目录焦点回流。同步修正窄屏导出菜单、五角色预览和小头像角标，增加外观切换订阅与内联素材回归检查。
+- 扩展 `aiwb-palette` 与 `scripts/check-bundle.mjs` 校验全部 6 套 28-token 调色板（A/B/C × 浅/深）与实算 WCAG 对比度。更新真实 Client 无头 Chrome 示例数据预览（含 B/C 桌面与 390px）。Host、API、CLI 适配及 v3 工作流格式保持不变。
+
+### Added
+
+- **WorkBuddy 成为第四类执行者**：自动探测 WorkBuddy 桌面版内置的无头 CLI，支持 `codex / antigravity / workbuddy / dsh` 派工、手动新建与改派；解析 `stream-json` 事件并记录工具活动、最终结果、实际模型与 Token。
+- **WorkBuddy 本地模型优先**：读取 WorkBuddy `models.json` 中第一个支持工具的本地自定义模型作为默认值（本机为 `custom-local:deepseek-v4-flash`），以 WorkBuddy 自己的配置目录运行，不消耗 WorkBuddy credits，也不读取/记录 API Key；指定云端模型时改用独立 `~/.codebuddy` 配置，避免覆盖桌面端加密登录。
+- **WorkBuddy credits 提示**：新增 `lib/workbuddy-ipc.js`，通过 WorkBuddy 桌面端 WBIPC 的 `wb.request/http.fetch` 只读读取 `/billing/meter/get-user-resource-summary`；完成双向 HMAC 握手、端点身份验证与坏对端拒绝，展示剩余/总量、百分比进度条、套餐名与积分构成。
+- **DeepSeek 账户余额提示**：Host 通过 DSH 的 `deepseekAccount.getBalance` 读取充值钱包与赠金，状态报告与工作台卡片分开展示；未登录/读取失败不伪造 0 余额。
+- **额度可视化与预计重置时间**：折叠额度条改为百分比圆环，并直接显示各窗口“预计 YYYY年M月D日 HH:mm 重置”；展开明细使用进度条，显示预计重置时间与倒计时。低额度圆环/进度条使用警示色。
+- **WorkBuddy 平台图标**：新增 `assets/workbuddy-logo.png` 与 25 号身份色 token `--aiwb-workbuddy`；WorkBuddy 不参与虚拟形象切换，在两种头像模式下使用其平台图标。
+- **DSH 子代理心跳与范围约束**：运行中每 15 秒记录“仍在运行，已用 X 秒”；派工提示要求优先可核验结论、最少文件、不要整文件通读超大源码、范围过大时说明覆盖边界。
+- 新增 `test/workbuddy-ipc.test.mjs` 与 `test/quota.test.mjs`；测试由 49 项扩展到 63 项，覆盖 WBIPC 协议、WorkBuddy 参数/解析、额度缓存清洗、额度刷新、状态报告、额度 UI、WorkBuddy 图标、DSH 心跳。
+
+### Changed
+
+- **Antigravity 只显示 Gemini 额度**：`fetchAntigravityQuota` 过滤 `Claude and GPT models` 分组；缓存归一化、`ai_workbench_state` 与 Client 渲染再次防御性过滤，旧缓存中的 Claude/GPT 数据重载后不会显示。
+- 状态仍为 v3 工作流结构；`quotaCache` 新增 `workbuddy`、`deepseek` 键，旧缓存自动补齐/清洗，无需迁移或删除状态文件。
+- `ai_workbench_create` 的 `agent` 支持 `workbuddy`；状态/创建工具说明、新建弹窗、额度区与技能文档同步更新。
+- 调色板由 24 个扩展为 25 个 token，新增 WorkBuddy 身份色（浅色 `#047857` / 深色 `#34D399`）。
+- **发布流程改为本地优先**：未收到用户明确发版指令时只在本地修改与测试，不推 GitHub、不发 Release；README 新增发布约定与 WorkBuddy 故障排查。
+- 版本升至 `1.3.0`；`npm run check` 更新版本、25-token 调色板、WorkBuddy 图标/模块/文档断言。
+
+### Fixed / Diagnosed
+
+- **历史 DSH 子代理“不成功”原因**：`wf-f0dbeff1` 不是启动或协议失败；子会话日志显示它在第 11 步、24 次工具调用后仍在调研，约 3 分 44 秒时被父级取消（`turn/end` reason `aborted/parent`）。更早的 `wf-a7e5adb5`、`wf-8ecef800`、`wf-74b57df5` 均成功。v1.3 用范围约束与心跳降低“长调研看起来像卡死”的概率，并让用户可以据此决定是否取消；未更改取消与 30 分钟超时保护。
+- 修复额度明细进度条在极低额度时 `danger` 未映射到 `--aiwb-danger`、退回品牌色的问题（`danger → error` 映射）。
+
+### Notes / Verification
+
+- 自动化 63/63 通过；真实 WorkBuddy 默认本地模型最小任务成功返回 `WORKBUDDY_PROVIDER_OK`；真实 WorkBuddy credits、DeepSeek 余额与 Antigravity 过滤均读取成功（具体账户数值不写入仓库）；真实 DSH 子代理验收见 README 验收记录。
+- **未上传 GitHub**：本次仅本地修改与测试。WorkBuddy 云端模型登录路径未做真实调用（本机未登录独立 CodeBuddy CLI），只验证了本地模型与错误映射。
+
 ## 1.2.0 — 2026-12-28
 
 ### Added

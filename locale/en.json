@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AI workbench",
-    "description": "Type /multi-ai to launch a project-director group chat for Codex, Antigravity, or DSH subagents. Independent reviewers run in parallel and stay blind to each other; relay members receive a concise handoff. Results, evidence and logs stay expandable, permissions inherit from the main conversation, and completion wakes the director for a compact, sourced summary. v1.2 brings the Teal-Indigo Ops theme, official platform marks, community fan-art Virtual Persona avatars (whale maid, white dragon girl, Starlight Gemini girl, chibi whale), 5-hour and weekly quota windows visible while collapsed, plus atomic saves, interrupted-run recovery, same-directory queueing, and Markdown export."
+    "description": "Use /multi-ai to coordinate Codex, Claude Code, Antigravity, WorkBuddy and DSH subagents in parallel reviews or sequential handoffs. Follow reported progress and subagent activity, read results and preview reported files or open them in the default app. Codex uses the local CLI by default. Claude Code and the optional official Codex provider require a live conversation, return only the final answer and use their own plugin permissions."
   }
 }
